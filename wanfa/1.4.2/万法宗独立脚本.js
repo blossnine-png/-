@@ -1,6 +1,6 @@
 /* 万法机关令托管入口 */
 (async()=>{
-  const release={"version":"1.4.2","commit":"f971c833b6927e4db293173f3f5474c9be7355a5","bases":["https://gcore.jsdelivr.net/gh/blossnine-png/-@f971c833b6927e4db293173f3f5474c9be7355a5/wanfa/1.4.2/","https://cdn.jsdelivr.net/gh/blossnine-png/-@f971c83/wanfa/1.4.2/","https://raw.githubusercontent.com/blossnine-png/-/f971c833b6927e4db293173f3f5474c9be7355a5/wanfa/1.4.2/"],"sha256":"7d6dabbf7c1ff0037e6a431eaaf8e70a4e1be3d389365c7e7fc6e1b2f936865e"};
+  const release={"version":"1.4.2","commit":"f971c833b6927e4db293173f3f5474c9be7355a5","bases":["https://cdn.jsdelivr.net/gh/blossnine-png/-@f971c83/wanfa/1.4.2/","https://raw.githubusercontent.com/blossnine-png/-/f971c833b6927e4db293173f3f5474c9be7355a5/wanfa/1.4.2/","https://gcore.jsdelivr.net/gh/blossnine-png/-@f971c833b6927e4db293173f3f5474c9be7355a5/wanfa/1.4.2/"],"sha256":"7d6dabbf7c1ff0037e6a431eaaf8e70a4e1be3d389365c7e7fc6e1b2f936865e"};
   const host=window.parent||window;
   const slot='__wanfa_hosted_loading';
   if(host[slot]?.active)return;

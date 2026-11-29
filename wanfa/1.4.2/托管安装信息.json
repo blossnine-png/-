@@ -4,9 +4,9 @@
   "releasePath": "wanfa/1.4.2",
   "runtimeCommit": "f971c833b6927e4db293173f3f5474c9be7355a5",
   "urls": [
-    "https://gcore.jsdelivr.net/gh/blossnine-png/-@f971c833b6927e4db293173f3f5474c9be7355a5/wanfa/1.4.2/wanfa.js",
     "https://cdn.jsdelivr.net/gh/blossnine-png/-@f971c83/wanfa/1.4.2/wanfa.js",
-    "https://raw.githubusercontent.com/blossnine-png/-/f971c833b6927e4db293173f3f5474c9be7355a5/wanfa/1.4.2/wanfa.js"
+    "https://raw.githubusercontent.com/blossnine-png/-/f971c833b6927e4db293173f3f5474c9be7355a5/wanfa/1.4.2/wanfa.js",
+    "https://gcore.jsdelivr.net/gh/blossnine-png/-@f971c833b6927e4db293173f3f5474c9be7355a5/wanfa/1.4.2/wanfa.js"
   ],
   "sha256": "7d6dabbf7c1ff0037e6a431eaaf8e70a4e1be3d389365c7e7fc6e1b2f936865e",
   "scriptId": "5de63e92-110d-40df-836e-78be5c613100"

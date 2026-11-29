@@ -1,0 +1,37 @@
+{
+  "version": "1.4.3",
+  "repository": "blossnine-png/-",
+  "path": "wanfa/1.4.3",
+  "scriptId": "5de63e92-110d-40df-836e-78be5c613100",
+  "buildDate": "2026-11-29",
+  "worldbookSha256": "1029e0fd80c1876b7f92ade8174aeaedd30779be4f2c7e1631414cb77b5a428a",
+  "worldbookEntries": 166,
+  "files": {
+    "wanfa.js": {
+      "bytes": 559856,
+      "sha256": "05c2f009a384df76b343225d033eff8b62c7f285ca98d16b67d21b1551b8231d",
+      "gitBlob": "68eb32a29f193884a2a761e268751138ab336a32"
+    },
+    "wanfa-city.png": {
+      "bytes": 2845472,
+      "sha256": "51ceec1ad356222942bbc7d6e9515df126008b85f5ae9c3a742151677f22ec78",
+      "gitBlob": "4ef1f2efb7283e08a43b6612c193b617b14e6573"
+    },
+    "wanfa-city-map.png": {
+      "bytes": 11491560,
+      "sha256": "9b86bef9b8ebb143fba7e47156b9c8f27931dcf6cd6b636eb16b76631ea474b9",
+      "gitBlob": "4a2a27cc3f0b193127b5a1fef779b3a9561e2553"
+    },
+    "wanfa-city-header.png": {
+      "bytes": 1997314,
+      "sha256": "211dabfae9f08e03148bbb1b58d8f5e81c21ea38f666603853f4e5dfecc89b29",
+      "gitBlob": "a8a530e2f5f165459951d27173c73675b29a648a"
+    },
+    "wanfa-yan-portrait.png": {
+      "bytes": 3160183,
+      "sha256": "bd78fac3270222d77241da959f5359d1f2a19da098d1305b40dfc42906a1e29a",
+      "gitBlob": "9184c3d81a33dbbd4d4a5052742cb645cdbd688f"
+    }
+  },
+  "description": "宗籍待核对时可打开机关令并拟写核对请求。嫣雨烟故事卡片常驻，傀儡定制增加发长与女性伴侣型的可选身体参数。"
+}

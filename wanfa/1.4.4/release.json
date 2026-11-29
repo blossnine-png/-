@@ -1,0 +1,37 @@
+{
+  "version": "1.4.4",
+  "repository": "blossnine-png/-",
+  "path": "wanfa/1.4.4",
+  "scriptId": "5de63e92-110d-40df-836e-78be5c613100",
+  "buildDate": "2026-11-29",
+  "worldbookSha256": "da5600e7db378f320fda71e13150e57842f038602d586db1e093128851b2a3af",
+  "worldbookEntries": 167,
+  "files": {
+    "wanfa.js": {
+      "bytes": 576012,
+      "sha256": "4fe59162bea6f578511d623862e7c7dd862c1af9aa6ed9bafb7f0bbf00b0d393",
+      "gitBlob": "7a1be3fa38600b017084f38d6d5d9c5bf84577f0"
+    },
+    "wanfa-city.png": {
+      "bytes": 2845472,
+      "sha256": "51ceec1ad356222942bbc7d6e9515df126008b85f5ae9c3a742151677f22ec78",
+      "gitBlob": "4ef1f2efb7283e08a43b6612c193b617b14e6573"
+    },
+    "wanfa-city-map.png": {
+      "bytes": 11491560,
+      "sha256": "9b86bef9b8ebb143fba7e47156b9c8f27931dcf6cd6b636eb16b76631ea474b9",
+      "gitBlob": "4a2a27cc3f0b193127b5a1fef779b3a9561e2553"
+    },
+    "wanfa-city-header.png": {
+      "bytes": 1997314,
+      "sha256": "211dabfae9f08e03148bbb1b58d8f5e81c21ea38f666603853f4e5dfecc89b29",
+      "gitBlob": "a8a530e2f5f165459951d27173c73675b29a648a"
+    },
+    "wanfa-yan-portrait.png": {
+      "bytes": 3160183,
+      "sha256": "bd78fac3270222d77241da959f5359d1f2a19da098d1305b40dfc42906a1e29a",
+      "gitBlob": "9184c3d81a33dbbd4d4a5052742cb645cdbd688f"
+    }
+  },
+  "description": "新增旧档宗籍补登、离籍工坊交接及天工造物祭展品进度。"
+}

@@ -2686,7 +2686,30 @@ async function runWanfa(assets,rules){
   async function write(transform,prejoin=false){if(isBusy())throw new Error('请等待当前回复与变量更新结束。');if(health.writeBlocked)throw new Error('变量保存曾被校验器改变，请先检查原卡与MVU，再重新启用脚本。');const fresh=read();if(!fresh?.data||!(prejoin?relevant(fresh):C.member(fresh.data.stat_data)))throw new Error('当前身份或聊天记录尚未确认。');const before=C.clone(fresh.data),after=transform(C.clone(before));if(!after)return false;if(read()?.fingerprint!==fresh.fingerprint)throw new Error('聊天或回复分支已切换，本次操作未写入。');writing=true;try{await M().replaceMvuData(after,{type:'message',message_id:fresh.last.message_id});const saved=read();if(saved?.fingerprint!==fresh.fingerprint){ui.notice='原聊天保存后已切换，请在对应分支核对记录。';return false;}if(JSON.stringify(saved.data?.stat_data?.万法宗)!==JSON.stringify(after.stat_data.万法宗)||JSON.stringify(saved.data?.stat_data?.主角)!==JSON.stringify(after.stat_data.主角)){health.writeBlocked=true;try{await M().replaceMvuData(before,{type:'message',message_id:fresh.last.message_id});}catch{}throw new Error('原卡校验器未完整保留万法宗记录，已停止继续结算并尝试还原，请检查MVU日志。');}current=saved;api('eventEmit')?.('daoyuan_mvu_manual_updated');return true;}finally{writing=false;}}
   function fill(text,details={}){const input=doc.querySelector('#send_textarea');if(!input)throw new Error('未找到酒馆输入框。');if(ui.intent&&!ui.intent.sent&&input.value.includes(ui.intent.text))throw new Error('已有待发送行动，请先发送或撤回本次草稿。');const base=input.value;ui.intent={chat:key,text,details,base,sent:false,anchor:current?.fingerprint};input.value=base.trim()?base+'\n'+text:text;ui.intent.inserted=input.value;input.dispatchEvent(new host.Event('input',{bubbles:true}));input.focus({preventScroll:true});ui.feedback=null;ui.notice='行动已填入聊天输入框，由你发送后交给剧情确认。';ui.modal=null;ui.city=false;render();injectState(current);}
   function queueUpdate(force=false,reroll=false){const info=read();if(!relevant(info)||!force&&settings.mode==='api'&&!settings.automatic)return;const token=updateToken(info);if(!force&&(lastUpdateFingerprint===token||pendingUpdate?.force&&pendingUpdate.token===token))return;pendingUpdate={token,force,reroll};schedule(220);}
-  async function updateOwn(){if(!pendingUpdate||updating||isBusy()||health.writeBlocked)return;const job=pendingUpdate;pendingUpdate=null;const before=read();if(!relevant(before)||updateToken(before)!==job.token||!job.force&&job.token===lastUpdateFingerprint)return;const selected=contextPlan(before,'update'),reply={mode:settings.mode,messageId:before.last.message_id,fingerprint:before.fingerprint,loan:selected.loan,reroll:job.reroll};if(settings.mode==='api'&&!job.force&&!selected.needsUpdate){lastUpdateFingerprint=job.token;health.update={...reply,state:'本轮无宗门专题'};return;}const mode=settings.mode,ticket=++serial,generationId='wanfa-update-'+ticket+'-'+Date.now(),old=JSON.stringify(before.data.stat_data.万法宗);updating={id:generationId,ticket};health.update={...reply,state:job.reroll?'重跑中':'更新中'};render();try{let text=before.last.message;if(mode==='api'||job.reroll){const generate=api('generateRaw');if(!generate)throw new Error('酒馆助手未提供独立请求接口。');const canceled=new Promise((_,reject)=>{updating.cancel=()=>reject(new Error('本次更新已取消。'));});let timeout;try{text=await Promise.race([generate(U.request(settings,before.data.stat_data,before.messages,selected.apiRules,generationId,selected.apiState,job.reroll)),canceled,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('独立更新超时。')),90000);})]);}catch{throw new Error('模型未返回变量更新，请核对连接、网络或请求是否超时。');}finally{clearTimeout(timeout);}if(typeof text!=='string')throw new Error('模型未返回变量更新文本。');}if(stopped||ticket!==serial||mode!==settings.mode)return;const fresh=read();if(fresh?.fingerprint!==before.fingerprint||JSON.stringify(fresh.data?.stat_data?.万法宗)!==old)throw new Error('聊天、分支或记录已变化，更新未写入。');const parsed=U.extract(text,job.reroll?'api':mode,mode==='body'?nativeMode()!=='额外模型解析':nativeMode()==='额外模型解析');
+  async function generateUpdate(before,selected,generationId,reroll){
+    const generate=api('generateRaw');
+    if(!generate)throw new Error('酒馆助手未提供独立请求接口。');
+    const canceled=new Promise((_,reject)=>{updating.cancel=()=>reject(new Error('本次更新已取消。'));});
+    let timer,expired=false;
+    const deadline=new Promise((_,reject)=>{
+      timer=setTimeout(()=>{
+        expired=true;
+        reject(new Error('模型在90秒内没有返回变量更新，请稍后重试。'));
+        Promise.resolve(api('stopGenerationById')?.(generationId)).catch(()=>{});
+      },90000);
+    });
+    let text;
+    try{
+      const request=U.request(settings,before.data.stat_data,before.messages,selected.apiRules,generationId,selected.apiState,reroll);
+      text=await Promise.race([generate(request),canceled,deadline]);
+    }catch(error){
+      if(expired)throw error;
+      throw new Error('模型未返回变量更新，请核对当前模型连接。');
+    }finally{clearTimeout(timer);}
+    if(typeof text!=='string')throw new Error('模型未返回变量更新文本。');
+    return text;
+  }
+  async function updateOwn(){if(!pendingUpdate||updating||isBusy()||health.writeBlocked)return;const job=pendingUpdate;pendingUpdate=null;const before=read();if(!relevant(before)||updateToken(before)!==job.token||!job.force&&job.token===lastUpdateFingerprint)return;const selected=contextPlan(before,'update'),reply={mode:settings.mode,messageId:before.last.message_id,fingerprint:before.fingerprint,loan:selected.loan,reroll:job.reroll};if(settings.mode==='api'&&!job.force&&!selected.needsUpdate){lastUpdateFingerprint=job.token;health.update={...reply,state:'本轮无宗门专题'};return;}const mode=settings.mode,ticket=++serial,generationId='wanfa-update-'+ticket+'-'+Date.now(),old=JSON.stringify(before.data.stat_data.万法宗);updating={id:generationId,ticket};health.update={...reply,state:job.reroll?'重跑中':'更新中'};render();try{const text=mode==='api'||job.reroll?await generateUpdate(before,selected,generationId,job.reroll):before.last.message;if(stopped||ticket!==serial||mode!==settings.mode)return;const fresh=read();if(fresh?.fingerprint!==before.fingerprint||JSON.stringify(fresh.data?.stat_data?.万法宗)!==old)throw new Error('聊天、分支或记录已变化，更新未写入。');const parsed=U.extract(text,job.reroll?'api':mode,mode==='body'?nativeMode()!=='额外模型解析':nativeMode()==='额外模型解析');
     const leaseId=leaseReview(fresh).lease?.id||'';
     const ops=!leaseId&&(C.registration(before.data.stat_data).pending||reviewingRegistration(before))?U.registrationOperations(parsed,fresh.data.stat_data):parsed;
     if(job.reroll&&ops.some(op=>op?.op==='delta'))throw new Error('重跑返回了增量操作，为避免重复计算，本次未写入。');
@@ -3029,7 +3052,12 @@ async function runWanfa(assets,rules){
   for(const name of ['MESSAGE_RECEIVED','MESSAGE_EDITED','MESSAGE_UPDATED'])if(events[name])hold(on(events[name],()=>queueUpdate()));
   if(events.MESSAGE_SWIPED)hold(on(events.MESSAGE_SWIPED,()=>{cancelUpdate();lastUpdateFingerprint=updateToken(read());ui.modal=null;ui.city=false;ui.intent=null;ui.puppetId='';ui.puppetDraft=puppets.initial();ui.feedback=null;ui.recordFeedback={};ui.notice='已切换回复分支，按本分支记录显示。';}));
   if(events.GENERATION_STARTED)hold(on(events.GENERATION_STARTED,(_type,options,dryRun)=>{if(!dryRun&&!options?.dryRun)busy=true;}));
-  if(events.GENERATION_AFTER_COMMANDS)hold(on(events.GENERATION_AFTER_COMMANDS,async()=>{await queue;await refresh(true);}));
+  if(events.GENERATION_AFTER_COMMANDS)hold(on(events.GENERATION_AFTER_COMMANDS,async()=>{
+    // 酒馆助手会在发出 generateRaw 请求前等待这个事件；本轮更新已占用写入队列。
+    if(updating){injectState(read());return;}
+    await queue;
+    if(!stopped)await refresh(true);
+  }));
   for(const name of ['GENERATION_ENDED','GENERATION_STOPPED'])if(events[name])hold(on(events[name],()=>{busy=false;if(!M()?.isDuringExtraAnalysis?.())mvuBusy=false;schedule(160);}));
   if(M().events?.VARIABLE_UPDATE_STARTED)hold(on(M().events.VARIABLE_UPDATE_STARTED,()=>{mvuBusy=true;}));
   if(M().events?.COMMAND_PARSED){const filter=(data,commands)=>{const info=read();if(!relevant(info)&&!C.member(data?.stat_data))return;if(data&&typeof data==='object'&&!nativeRoots.has(data)){const present=info?.data?.stat_data?.万法宗||data.stat_data?.万法宗;nativeRoots.set(data,present?C.clone(present):null);}U.filter(commands);};hold(on(M().events.COMMAND_PARSED,filter));hold(on(M().events.COMMAND_PARSED+'_ended_for_zod',filter));}

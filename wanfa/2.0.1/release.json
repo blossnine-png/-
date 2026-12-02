@@ -35,9 +35,9 @@
   },
   "files": {
     "wanfa.js": {
-      "bytes": 482447,
-      "sha256": "0b9711f4d72a638ecee7c6091b65b162d0cc5b0d9c2c92d7e1884161bae4d75d",
-      "gitBlob": "9a631febb65d002cbe2ab09795c2c601c87edaf6"
+      "bytes": 483104,
+      "sha256": "f8c8ce5c0b60982da425a2a7bb8986120de7f1ce9de01a900089a79b55b6f738",
+      "gitBlob": "0fc1dde8ed0d745711a7c8d5a2e45104e61cdd72"
     }
   },
   "description": "天仪新版机关令，桌面侧栏与移动底栏，个人宗籍、当前经历和今日行程。"

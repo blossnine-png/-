@@ -1,6 +1,6 @@
 /* 万法机关令托管入口 */
 (async()=>{
-  const release={"version":"2.0.1","commit":"443ee693a971facae88277189a0d437b340eb074","bases":["https://cdn.jsdelivr.net/gh/blossnine-png/-@443ee693a971facae88277189a0d437b340eb074/wanfa/2.0.1/","https://raw.githubusercontent.com/blossnine-png/-/443ee693a971facae88277189a0d437b340eb074/wanfa/2.0.1/"],"sha256":"0b9711f4d72a638ecee7c6091b65b162d0cc5b0d9c2c92d7e1884161bae4d75d"};
+  const release={"version":"2.0.1","commit":"99108968d6a6e49289447406c64f41b0fb7bb493","bases":["https://cdn.jsdelivr.net/gh/blossnine-png/-@99108968d6a6e49289447406c64f41b0fb7bb493/wanfa/2.0.1/","https://raw.githubusercontent.com/blossnine-png/-/99108968d6a6e49289447406c64f41b0fb7bb493/wanfa/2.0.1/"],"sha256":"f8c8ce5c0b60982da425a2a7bb8986120de7f1ce9de01a900089a79b55b6f738"};
   const host=window.parent||window;
   const slot='__wanfa_hosted_loading';
   if(host[slot]?.active)return;

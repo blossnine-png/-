@@ -1,0 +1,59 @@
+{
+  "version": "2.3.3",
+  "repository": "blossnine-png/-",
+  "path": "wanfa/2.3.3",
+  "scriptId": "5de63e92-110d-40df-836e-78be5c613100",
+  "buildDate": "2026-12-12",
+  "worldbookSha256": "b39378103cc47c65143b533d640ce7f32c7bd545975eb2f8b5bb025d1707da6d",
+  "worldbookEntries": 182,
+  "imageCommits": [
+    "c322b9eb26d90526839cc29fbdc97708c5b7077e",
+    "439c8a70c51106d7070f75cba254a98972df6101"
+  ],
+  "images": {
+    "wanfa-city.png": {
+      "primary": "https://cdn.jsdelivr.net/gh/blossnine-png/-@c322b9eb26d90526839cc29fbdc97708c5b7077e/wanfa-city.png",
+      "fallback": "https://raw.githubusercontent.com/blossnine-png/-/c322b9eb26d90526839cc29fbdc97708c5b7077e/wanfa-city.png",
+      "bytes": 2845472,
+      "sha256": "51ceec1ad356222942bbc7d6e9515df126008b85f5ae9c3a742151677f22ec78"
+    },
+    "wanfa-city-map.png": {
+      "primary": "https://cdn.jsdelivr.net/gh/blossnine-png/-@c322b9eb26d90526839cc29fbdc97708c5b7077e/wanfa-city-map.png",
+      "fallback": "https://raw.githubusercontent.com/blossnine-png/-/c322b9eb26d90526839cc29fbdc97708c5b7077e/wanfa-city-map.png",
+      "bytes": 11491560,
+      "sha256": "9b86bef9b8ebb143fba7e47156b9c8f27931dcf6cd6b636eb16b76631ea474b9"
+    },
+    "wanfa-yan-portrait.png": {
+      "primary": "https://cdn.jsdelivr.net/gh/blossnine-png/-@c322b9eb26d90526839cc29fbdc97708c5b7077e/wanfa-yan-portrait.png",
+      "fallback": "https://raw.githubusercontent.com/blossnine-png/-/c322b9eb26d90526839cc29fbdc97708c5b7077e/wanfa-yan-portrait.png",
+      "bytes": 3160183,
+      "sha256": "bd78fac3270222d77241da959f5359d1f2a19da098d1305b40dfc42906a1e29a"
+    },
+    "wanfa-moon.png": {
+      "primary": "https://cdn.jsdelivr.net/gh/blossnine-png/-@439c8a70c51106d7070f75cba254a98972df6101/wanfa-moon.png",
+      "fallback": "https://raw.githubusercontent.com/blossnine-png/-/439c8a70c51106d7070f75cba254a98972df6101/wanfa-moon.png",
+      "bytes": 2703100,
+      "sha256": "7df904e6b80712fbfdd2394345e58ab97b6c8b97ecbcf88e9e2e47f4ec7d79b5"
+    },
+    "wanfa-scenes.png": {
+      "primary": "https://cdn.jsdelivr.net/gh/blossnine-png/-@439c8a70c51106d7070f75cba254a98972df6101/wanfa-scenes.png",
+      "fallback": "https://raw.githubusercontent.com/blossnine-png/-/439c8a70c51106d7070f75cba254a98972df6101/wanfa-scenes.png",
+      "bytes": 3165821,
+      "sha256": "fc84e4bcb4c147ed3ac2660088b96a53989afaaa8a438e21af02291772545574"
+    },
+    "wanfa-halls.png": {
+      "primary": "https://cdn.jsdelivr.net/gh/blossnine-png/-@439c8a70c51106d7070f75cba254a98972df6101/wanfa-halls.png",
+      "fallback": "https://raw.githubusercontent.com/blossnine-png/-/439c8a70c51106d7070f75cba254a98972df6101/wanfa-halls.png",
+      "bytes": 2698960,
+      "sha256": "4e7d5f0bb92bd9559501d93f387b9595886f07374b20b5deb0abd36f611a43bc"
+    }
+  },
+  "files": {
+    "wanfa.js": {
+      "bytes": 721107,
+      "sha256": "355a79acef47331c43842564170e1fdd40d5cc41bcb586bc8509966630c0e745",
+      "gitBlob": "86c41bf29cfadaf569eb05075eee80989550e728"
+    }
+  },
+  "description": "月映天仪。宗籍快捷入口的图标、标题与数量对齐。藏经阁目录和办理弹窗共用六种配色的线装书封面。"
+}

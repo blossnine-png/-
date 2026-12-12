@@ -1,0 +1,12 @@
+{
+  "version": "2.1.2",
+  "repository": "blossnine-png/-",
+  "releasePath": "wanfa/2.1.2",
+  "runtimeCommit": "0ecbc79800902bc8d50efbef6b679e0429f04e82",
+  "urls": [
+    "https://cdn.jsdelivr.net/gh/blossnine-png/-@0ecbc79800902bc8d50efbef6b679e0429f04e82/wanfa/2.1.2/wanfa.js",
+    "https://raw.githubusercontent.com/blossnine-png/-/0ecbc79800902bc8d50efbef6b679e0429f04e82/wanfa/2.1.2/wanfa.js"
+  ],
+  "sha256": "9b044cdeaa48f095106dc738c189c199eef878454b09f34cef5168882b85c9c9",
+  "scriptId": "5de63e92-110d-40df-836e-78be5c613100"
+}

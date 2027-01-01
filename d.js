@@ -1,3 +1,4 @@
+// 伴生帝兵 v1.5.0
 (async function setupDibing() {
   const host = window.parent || window;
   const doc = host.document;
@@ -145,12 +146,35 @@
     "<path d=\"M9.7 3.5 10.3 2h3.4l.6 1.5.4 1.1 1.8 1 2.6-.4 1.7 2.9-1.6 2.1v3.5l1.6 2.2-1.7 2.9-2.6-.4-1.8 1-.4 1.1-.6 1.5h-3.4l-.6-1.5-.4-1.1-1.8-1-2.6.4-1.7-2.9 1.6-2.2v-3.5L3.2 8.1l1.7-2.9 2.6.4 1.8-1Z\"/><circle cx=\"12\" cy=\"12\" r=\"3.4\"/>"
   ]
 };
-  const assetRoot = 'https://cdn.jsdelivr.net/gh/blossnine-png/-@db-art-1.4.0/';
-  const assetFallback = 'https://raw.githubusercontent.com/blossnine-png/-/db-art-1.4.0/';
+  const assetRoot = 'https://cdn.jsdelivr.net/gh/blossnine-png/-@db-art-1.5.0/';
+  const assetFallback = 'https://raw.githubusercontent.com/blossnine-png/-/db-art-1.5.0/';
   const imageNames = ['sword','dao','spear','halberd','mist','silk','filigree','moonlake','portrait'];
   const artwork = Object.fromEntries(imageNames.map(name => [name, assetRoot + name + '.webp']));
   const portrait = artwork.portrait;
   const css = `
+.frame .journal-tabs,.frame .managebar{display:flex;gap:12px;align-items:center;font-size:clamp(14px,1.4vw,19px);color:#d7bdd8}
+.frame .journal-tabs button,.frame .managebar button{cursor:pointer;padding:7px 0;white-space:nowrap}
+.frame .journal-tabs button:last-child,.frame .managebar button:last-child{margin-left:auto;font-size:14px;color:#ecc582}
+.frame .managebar{font-size:14px;position:sticky;top:0;background:#24172dee;z-index:4}
+.frame .managebar[hidden]{display:none}
+.frame .journal-tabs .chosen{color:#ffe3a3;border-bottom:1px solid #ffd198}
+.frame .armory-log .trash{grid-area:1/2/3/3;padding:7px;color:#efb8a8;cursor:pointer}
+.frame .armory-log input{appearance:auto;accent-color:#dba95b;width:16px;height:16px;vertical-align:middle;margin-right:8px}
+
+.spirit-controls{display:flex;align-items:center;gap:14px;justify-content:space-evenly;margin:10px 0 14px;padding:5px 8px;border:1px solid #bb916c66;background:radial-gradient(ellipse at 20% 55%,#a977d34d,transparent 55%),#170b22aa;border-radius:6px}
+.spirit-controls .model{width:var(--pet);height:var(--pet-h);flex:none;filter:drop-shadow(0 2px 4px #140c26) drop-shadow(0 0 9px #c891f65c)}
+.sizing{display:grid;gap:7px;font:16px var(--serif);letter-spacing:1px;color:#ffe4ad;padding:9px 0}
+.sizing small{color:#d5bbdc;letter-spacing:0;font:12px var(--nums)}
+.sizing div{display:flex;border:1px solid #b18d72;border-radius:5px;overflow:hidden}
+.sizing button{flex:1;min-width:40px;padding:7px 0;cursor:pointer;background:#372242}
+.sizing button:focus-visible{outline:2px solid white;outline-offset:-3px}
+.sizing button[aria-pressed=true]{background:linear-gradient(135deg,#ffdfaa,#d5a668);color:#2b1438;font-weight:bold}
+.sizing button+button{border-left:1px solid #b18d7299}
+.sizing select{font:14px var(--serif);padding:5px 6px;color:#f8dca5;border:1px solid #896576;border-radius:4px;background:#281832;cursor:pointer}
+@media(max-width:370px){.sizing button{min-width:34px}.spirit-controls{gap:6px;padding-inline:4px}}
+
+:host{--pet:78px;--pet-h:104px}.spirit-controls{max-width:100%}.sheet.detail-api{max-height:90dvh;overflow:auto}.armory-log li p{overflow-wrap:anywhere}
+
 :host{
   --night:#180f23; --ink:#251a32; --line:#8c7057; --gold:#eccb8e;
   --paper:#f3e6ce; --soft:#d5c8dc; --amethyst:#d8b6ff; --lilac:#e1afee;
@@ -804,6 +828,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     }
   }
   function syncEffects() {
+    floating?.fx();
     applyMotion(activeHook);
     applyMotion(popup?.mount);
   }
@@ -1158,12 +1183,16 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     details.藏术 = normalizeStoredSpell(stored);
     details.记载 = Array.isArray(sourceRecord?.记载) ? sourceRecord.记载.filter((entry) =>
       short(entry?.标题, 36) && plain(entry?.结果)) : [];
+    const voiceAt=m=>m?.extra?.帝灵碎语||ctx.chat?.[m?.message_id]?.extra?.帝灵碎语;
+    const currentVoice=voiceAt(last);
+    const voices=currentVoice||voiceAt(priorReplies.findLast(m=>Array.isArray(voiceAt(m)?.条目)));
+    details.碎语=Array.isArray(voices?.条目)?voices.条目.filter(x=>typeof x?.id==='string'&&poses.includes(x.动作)&&Array.isArray(x.话语)&&x.话语.length<=3&&x.话语.every(t=>short(t,48))).slice(-30):[];
     const item = data.stat_data.主角.器物?.[key];
     const techniqueGranted = savedRecord?.已传归元诀 === true;
     return { data, before, actionText, scope, branch, chatKey, messages, last, full, item, details,
       previousId: priorReplies.at(-1)?.message_id,
       priorState: (previousRecord && messageRecord(ctx, previousRecord)) || before?.stat_data?.[key],
-      currentRecord, mvuPending: !latestData, affection: readAffection(data),
+      currentRecord, voiceMark:currentVoice?.戳, mvuPending: !latestData, affection: readAffection(data),
       hasFormEvent: last.message.includes(formTag) || priorReplies.some((message) => message.message.includes(formTag)),
       registered: Boolean(savedRecord), techniqueGranted };
   }
@@ -1445,7 +1474,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
   }
 
   function storyText(message) {
-    return message.replace(/\[(DibingEvent|DibingState)\][\s\S]*?\[\/\1\]/gi,'')
+    return message.replace(/\[(DibingEvent|DibingState|DibingVoice)\][\s\S]*?\[\/\1\]/gi,'')
       .replace(/<(think|thinking|analysis|UpdateVariable)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replaceAll(formTag,'').trim();
   }
 
@@ -1491,7 +1520,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
   function recoverUnsettled(view, receipt) {
     // Old clients marked ignored work as read. Only retry the active message
     // when its history proves that no repair was committed on this branch.
-    if (view.currentRecord?.本轮修补 || !receipt?.data.修补结算 || !view.priorState) return false;
+    if (view.currentRecord?.历史修补已登记 || view.currentRecord?.本轮修补 || !receipt?.data.修补结算 || !view.priorState) return false;
     const previous = view.priorState.记载;
     return Array.isArray(previous) && !view.details.记载.slice(previous.length).some(entry =>
       own(repairRanges,entry.标题) || entry.标题 === '修补耗材');
@@ -1605,13 +1634,21 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     if (extra === currentSwipe && record(currentSwipe?.extra)) extra = currentSwipe.extra;
     if (!record(extra)) extra = {};
     const previous = record(extra[key]) ? extra[key] : {};
-    const next = fresh.techniqueGranted ? { ...state, 已传归元诀: true } : state;
-    info[swipe] = { ...extra, [key]: { ...previous, ...next } };
-    await api('setChatMessages')([{ message_id: fresh.last.message_id, swipes_info: info }], { refresh: 'none' });
-    const saved = read();
-    if (saved?.branch !== view.branch) return null;
-    const actual = saved.currentRecord;
-    return record(actual) && Object.entries(next).every(([field, value]) => same(actual[field], value)) ? saved : null;
+    const {碎语,仅碎语,本楼碎语戳,...game}=state;
+    const next=fresh.techniqueGranted?{...game,已传归元诀:true}:game;
+    const updated={...extra};
+    if(!仅碎语)updated[key]={...previous,...next};
+    if(仅碎语||本楼碎语戳){
+      updated.帝灵碎语={戳:本楼碎语戳||fresh.voiceMark||voiceStamp(fresh),条目:碎语.slice(-30)};
+    }
+    info[swipe]=updated;
+    await api('setChatMessages')([{message_id:fresh.last.message_id,swipes_info:info}],{refresh:'none'});
+    const saved=read();
+    if(saved?.branch!==view.branch)return null;
+    if((仅碎语||本楼碎语戳)&&!same(saved.details.碎语,碎语))return null;
+    if(仅碎语)return saved;
+    const actual=saved.currentRecord;
+    return record(actual)&&Object.entries(next).every(([field,value])=>same(actual[field],value))?saved:null;
   }
 
   function promotionContext(view) {
@@ -1646,7 +1683,8 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
         场地就绪: siteReady(view.data, details.待修部位),
         材料齐备: hasMaterials(view.data, details.待修部位.材料),
       },
-      已修部位: details.已修部位.map(({编号,部位}) => ({编号,部位})),
+      已修总数:details.已修部位.length,
+      已修部位: details.已修部位.slice(-5).map(({编号,部位}) => ({编号,部位})),
       待核销: details.待核销 && {
         编号:details.待核销.工单.编号,部位:details.待核销.工单.部位,
         尚欠:unpaidMaterials(details.待核销,view.data)
@@ -1692,6 +1730,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     const draft = input.value.split('\n').filter((text) => text !== line && (!prior || text !== prior)).join('\n');
     input.value = draft + (draft && !draft.endsWith('\n') ? '\n' : '') + line;
     selectedAction = { chatKey: latest.chatKey, line };
+    if(floating?.layer.open)floating.close();
     input.dispatchEvent(new host.Event('input', { bubbles: true }));
     input.focus();
     return true;
@@ -1957,7 +1996,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
   }
   function showSettings() {
     const p = popupPanel('帝兵设置','detail-api');
-    p.dialog.append(motionControl());
+    floating?.settings(p.dialog);p.dialog.append(motionControl());
     const title = named('h3','api-title','独立 API');
     title.prepend(icon('plug'));
     p.dialog.append(title);
@@ -2360,24 +2399,109 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     return panel;
   }
 
-  function logPanel(view) {
-    const {details} = view;
-    const count = details.已修部位.length;
-    const panel = overview('帝兵记载',count ? '已修 ' + count + ' 处' : '','');
-    const feedback = workFeedback(view);
-    if (feedback && ['待核销','待补判'].includes(feedback.状态)) panel.append(workNotice(feedback));
-    const list = named('ol','armory-log');
-    for (const {标题,结果} of [...details.记载].reverse()) {
-      const row = el('li');
-      const title = el('strong',标题);
-      const gain = 结果.match(/ · (修为 \+\d+)$/u);
-      row.append(title,el('p',gain ? 结果.slice(0,gain.index) : 结果));
-      if (gain) row.append(named('span','work-gain',gain[1]));
-      list.append(row);
+  const voiceTag=/\[DibingVoice\]([\s\S]*?)\[\/DibingVoice\]/i;
+  const poses=['静候','戏谑','欢呼','思索','欣喜','示警','担忧','生气','护主','困倦','招呼','说话'];
+  function voiceFor(view,state) {
+    if (!state.帝灵修为 || state.休养中) return null;
+    const text=storyText(view.last.message);
+    const input=view.actionText||'';
+    if (/(?:玄觞[，,！!？?：:、\s]|(?:询问|问|唤|对|和|向|呼唤|传音给|轻唤)玄觞(?:说|道|传音|问|[，。：“「\s]|$))/u.test(input)
+        || /玄觞[^。！？\n]{0,38}(?:[「“]|(?:道|说|答|传音)[：:])|[「“][^」”\n]*主人|[」”][，,。 ]*玄觞(?:笑|道|说|答)/u.test(text)) return null;
+    const obj=parseBlock(view.last.message,voiceTag)?.data;
+    if(obj?.静默===true)return null;
+    const lines=(Array.isArray(obj?.话语)?obj.话语:[obj?.话语]).map(t=>short(t,48))
+      .filter(t=>t&&!/[\[\]{}]|Dibing|UpdateVariable/i.test(t)&&!text.includes(t)).slice(0,3);
+    if(lines.length)return {动作:poses.includes(obj.动作)?obj.动作:'说话',话语:lines};
+    if (!text) return null;
+    const work=state.本轮修补 || view.currentRecord?.本轮修补;
+    if(state.本轮晋升||view.currentRecord?.本轮晋升)return {动作:'欢呼',话语:['主人，我又能多帮你一点啦！']};
+    if(work?.状态==='已修成')return {动作:'欣喜',话语:['主人，这处断纹接上了！']};
+    if(readStoryReceipt(view.last.message)?.data.唤醒)return {动作:'招呼',话语:['主人？','我好像……只记得自己的名字。']};
+    const match=[
+      [/负伤|鲜血|伤口|受伤/,'担忧','主人，先看看伤处，好不好？'],
+      [/偷袭|暗箭|杀气|伏击/,'示警','主人，当心！'],
+      [/断纹|裂隙|裂痕/,'思索','主人，咱们再仔细瞧瞧这道纹路？'],
+      [/休息|歇息|熄灯/,'困倦','主人，歇一会儿吧……'],
+      [/坊市|掌柜|摊主/,'戏谑','主人，荷包可得捂紧了。'],
+      [/清晨|晨光|拂晓/,'招呼','主人，早呀！']
+    ].find(([re])=>re.test(text));
+    return match?{动作:match[1],话语:[match[2]]}:null;
+  }
+  function voiceStamp(view){
+    return messageStamp(JSON.stringify([view.last.message_id,view.full?.swipe_id,view.last.message]));
+  }
+  function withVoice(view,state){
+    const next=state||view.details;
+    if(!next.帝灵修为)return state;
+    const id=voiceStamp(view);
+    if(view.voiceMark===id)return state;
+    const voice=voiceFor(view,next);
+    const prior=view.voiceMark;
+    if(!voice&&!prior)return state;
+    const rows=next.碎语.filter(row=>row.id!==id&&row.id!==prior);
+    if(voice)rows.push({id,楼层:view.last.message_id,...voice});
+    return {...(state||{仅碎语:true}),碎语:rows.slice(-30),本楼碎语戳:id};
+  }
+  let journalMode=0;
+  function logPanel(view){
+    const panel=overview('帝兵记载','',''),list=named('ol','armory-log');
+    const top=panel.querySelector('header'),bar=named('div','managebar'),picked=new Set();
+    const tabs=['帝兵记载','玄觞碎语'];
+    let tab=journalMode,manage=false;
+    const docs=[view.details.记载,view.details.碎语];
+    function confirmDelete(ids){
+      if(!ids.length||busy())return;
+      const field=tab?'碎语':'记载',p=popupPanel('删除'+tabs[tab],'');
+      p.branch=view.branch;
+      p.dialog.append(el('p','确认删除所选的 '+ids.length+' 条'+tabs[tab]+'？'),named('p','feedback','当前分支内删除后无法恢复。'+(tab?'':'修为、功法和已修部位将保留。')));
+      const footer=named('footer','detail-actions'),cancel=button('取消',closePopup),ok=button('确认删除',()=>{
+        ok.disabled=true;
+        enqueue(async()=>{
+          if(popup!==p)return;
+          const f=read();
+          if(busy()||f?.branch!==view.branch||f.mvuPending||!same(f.details[field],docs[tab])){
+            closePopup();schedule();return;
+          }
+          const chosen=new Set(ids);
+          const keep=f.details[field].filter((_,i)=>!chosen.has(i));
+          const state=tab?{仅碎语:true,碎语:keep}:{...f.details,记载:keep};
+          if(!tab){
+            // Legacy receipts may have only a journal entry as proof of a repair.
+            state.历史修补已登记=!!(f.currentRecord?.历史修补已登记||f.currentRecord?.本轮修补||
+              f.details.记载.slice(f.priorState?.记载?.length||0).some(x=>own(repairRanges,x.标题)||x.标题==='修补耗材'));
+          }
+          const saved=await saveRecord(f,state);
+          if(!saved){p.dialog.querySelector('.feedback').textContent='保存失败，请重试。';ok.disabled=false;return}
+          if(popup===p)closePopup();
+          render(saved);
+        });
+      });
+      ok.style.color='#ffb1ad';footer.append(cancel,ok);p.dialog.append(footer);cancel.focus()
     }
-    if (!list.children.length) list.append(el('li','暂无记载'));
-    panel.append(list);
-    return panel;
+    function paint(){
+      top.replaceChildren();top.classList.add('journal-tabs');
+      tabs.forEach((t,i)=>{const b=button(t,()=>{journalMode=tab=i;manage=false;picked.clear();paint()});b.className=tab===i?'chosen':'';top.append(b)});
+      const edit=button(manage?'完成':'管理',()=>{manage=!manage;picked.clear();paint()});edit.disabled=!!(busy()||view.mvuPending);top.append(edit);
+      list.replaceChildren();const ids=docs[tab].map((e,i)=>i).reverse();
+      const del=button('删除（'+picked.size+'）',()=>confirmDelete([...picked]));del.disabled=!picked.size;
+      bar.hidden=!manage||!ids.length;
+      bar.replaceChildren(button(picked.size===ids.length?'取消全选':'全选',()=>{if(picked.size===ids.length)picked.clear();else ids.forEach(i=>picked.add(i));paint()}),button('清空本栏',()=>confirmDelete(ids)),del);
+      for(const i of ids){
+        const entry=docs[tab][i],row=el('li');
+        const name=tab?'第'+entry.楼层+'楼 · '+entry.动作:entry.标题;
+        const label=el('strong',name);
+        row.append(label,el('p',tab?entry.话语.join(' '):entry.结果));
+        if(manage){
+          const c=el('input');c.type='checkbox';c.setAttribute('aria-label','选择'+name);c.checked=picked.has(i);
+          c.onchange=()=>{if(c.checked)picked.add(i);else picked.delete(i);paint()};label.prepend(c);
+          const trash=button('',()=>confirmDelete([i]));trash.className='trash';trash.setAttribute('aria-label','删除'+name);
+          trash.innerHTML='<svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';row.append(trash);
+        }
+        list.append(row);
+      }
+      if(!ids.length)list.append(el('li','暂无'+tabs[tab]));
+    }
+    panel.append(bar,list);paint();return panel;
   }
 
   function summaryCards(view, select) {
@@ -2433,7 +2557,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     const nav = named('div','armory-tabs main-nav');
     nav.setAttribute('role','tablist');
     nav.setAttribute('aria-label',key);
-    const fold = button('',() => setFolded(!ui.collapsed));
+    const fold = button('',()=>floating?.layer.open?floating.close():setFolded(!ui.collapsed));
     fold.className = 'armory-fold fold';
     fold.setAttribute('aria-controls',body.id);
     const round = button('',() => showChanges());
@@ -2785,6 +2909,290 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     card.append(actions, custom);
   }
 
+  const pref='bansheng-dibing.float.v1.';
+  function setting(k,d){try{return JSON.parse(host.localStorage.getItem(pref+k)??'null')??d}catch{return d}}
+  function storeSetting(k,v){try{host.localStorage.setItem(pref+k,JSON.stringify(v))}catch{}}
+  let inlineOn=setting('inline',false)===true, floating;
+  function createFloat(){
+    const shell=doc.createElement('div');shell.id='dibing-xuanshang';
+    const shadow=shell.attachShadow({mode:'open'});
+    shadow.innerHTML="<style>#pet{position:fixed;width:var(--pet);z-index:2147483647;right:5vw;bottom:calc(var(--foot) + 26px);user-select:none;-webkit-user-select:none}\n#sprite{height:var(--pet-h);position:relative;width:100%;display:block;touch-action:none;cursor:grab;isolation:isolate;-webkit-tap-highlight-color:transparent}\n#sprite:active{cursor:grabbing}\n#sprite .ling{filter:drop-shadow(0 2px 2px #18072996) drop-shadow(0 0 5px #daaffb73)}\n#pet.left .ling{scale:-1 1}\n#sprite:before{content:\"\";position:absolute;inset:10% -14% -5%;background:radial-gradient(ellipse,#cc9cff75,transparent 68%);z-index:-1}\n#sprite:after{content:\"\";position:absolute;bottom:-3%;left:11%;width:78%;height:9%;border-radius:50%;border:1px solid #ffdfa58a;box-shadow:0 0 10px #ba76ff80,inset 0 0 9px #d3a2ff87;background:radial-gradient(ellipse,#edbcffaf,#8244cf38 56%,transparent 60%);z-index:-1}\n.spark{position:absolute;width:7%;height:8%;background:#fff4b5;clip-path:polygon(50% 0,62% 39%,100% 50%,62% 60%,50% 100%,37% 60%,0% 50%,37% 40%);animation:twinkle 2.4s ease-in-out infinite;pointer-events:none}\n.spark.a{left:5%;top:20%}.spark.b{right:8%;top:8%;animation-delay:-.9s}.spark.c{right:10%;bottom:9%;animation-delay:-.3s}\n@keyframes twinkle{50%{opacity:.3;scale:.55}}\n#bubble{--bg:#2e1b42;position:absolute;right:calc(100% + 14px);top:var(--offset,10px);display:block;width:max-content;max-width:calc(100vw - var(--pet) - 44px);text-align:left;color:#fff5e9;padding:15px 24px 17px;border-radius:17px;border:1px solid #f2c986;box-shadow:inset 0 0 0 4px #271836,inset 0 0 0 5px #ecc27c45,0 8px 30px #110618aa,0 0 20px #ad73eb3d;background:radial-gradient(ellipse at 0% 5%,#57326699,transparent 77%),linear-gradient(95deg,#21132eea,#2e1b42 98%),var(--silk,none) center/180px;backdrop-filter:blur(10px);animation:appear .32s ease-out}\n#bubble:before{content:\"\";position:absolute;width:13px;height:13px;top:53%;right:-8px;background:var(--bg);border:solid #f2c986;border-width:1px 1px 0 0;transform:rotate(45deg)}\n#pet.left #bubble{right:auto;left:calc(100% + 14px)}\n#pet.left #bubble:before{right:auto;left:-8px;transform:rotate(225deg)}\n.tag{color:var(--gold);font:21px STXingkai,var(--kai);gap:8px;letter-spacing:3px;margin-bottom:5px}\n.tag svg{width:22px;height:22px;fill:#ce95ff66;stroke:#f3cbff;stroke-width:1}\n.tag:after{content:'';height:1px;background:linear-gradient(90deg,#e3ba7288,#b899b122);flex:1}\n.tag i{order:2;width:6px;height:6px;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 7px #fece85}\n#speech{white-space:pre-line;font:19px/1.6 var(--kai);letter-spacing:.015em}\n@keyframes appear{from{opacity:0;transform:translateY(6px)}}\n:host{all:initial;--gold:#f8d597;--kai:\"KaiTi\",\"STKaiti\",\"Noto Serif SC\",serif;--pet:78px;--pet-h:104px;color-scheme:dark}\n*{box-sizing:border-box}button{font:inherit;background:none;padding:0;border:0;cursor:pointer;color:inherit}button:focus-visible{outline:1px solid #efcc88}\n[hidden]{display:none!important}\n#layer:not([open]){display:none}\n#layer[open]{display:flex;position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));border:none;overflow:auto;overscroll-behavior:contain;background:transparent;scrollbar-width:thin}\n#layer::backdrop{background:#100919b8;backdrop-filter:blur(6px)}\n#db-content{display:block;width:min(1150px,100%);margin:auto;min-width:0}\n#pet{font-family:var(--kai);line-height:1.1}\n#sprite:not(.painted){background:radial-gradient(ellipse,#8756a4,#322242 62%,transparent 68%);color:#ffe5b4}\n#sprite:not(.painted) canvas{display:none!important}\n#sprite:not(.painted):after{content:'帝兵';width:100%;height:auto;left:0;bottom:43%;background:none;border:0;box-shadow:none;font:14px var(--kai);text-align:center}\n.tag{display:flex;align-items:center}.tag svg{stroke-linejoin:round}\n#bubble{max-height:45dvh;overflow-wrap:anywhere}\n#speech{display:block;max-height:30dvh;overflow:auto}\n#bubble.over:before{display:none}\n#pet.sleep #sprite{filter:saturate(.48)}\n#pet.pending #sprite .ling{filter:drop-shadow(0 0 7px gold)}\n#pet.pending:after{content:'待晋升';font:12px var(--kai);color:#fff4c2;background:#462656ed;border:1px solid #f6ce80;position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);white-space:nowrap;border-radius:8px;padding:1px 4px;pointer-events:none}\n:host(.calm) *{animation:none!important}\n@media(max-width:730px),(pointer:coarse){\n#bubble{padding:12px 15px 13px;border-radius:13px}\n#speech{font-size:clamp(14px,4.08vw,18px);letter-spacing:0}\n.tag{font-size:18px;margin-bottom:3px}.tag svg{width:18px;height:18px}\n}\n</style><div id=\"pet\">\n<button id=\"bubble\" aria-label=\"收起碎语\"><span class=\"tag\"><svg viewBox=\"0 0 25 24\"><path d=\"M12.5 14Q8 3 1 3Q1 13 8 14Q2 19 7 21Q11 22 12.5 14Q14 22 18 21Q23 19 17 14Q24 13 24 3Q17 3 12.5 14M12.5 14Q13 9 16 7M12.5 14Q12 9 9 7\"/></svg>玄觞<i></i></span><span id=\"speech\"></span></button>\n<button id=\"sprite\" aria-label=\"打开伴生帝兵\" aria-haspopup=\"dialog\"><i class=\"spark a\"></i><i class=\"spark b\"></i><i class=\"spark c\"></i></button>\n</div>\n<dialog id=\"layer\" aria-label=\"伴生帝兵\"></dialog>";
+    doc.body.append(shell);
+    const $=s=>shadow.querySelector(s),pet=$('#pet'),sprite=$('#sprite'),bubble=$('#bubble'),layer=$('#layer');
+    const panel=el('div');panel.id='db-content';layer.append(panel);
+    const framesData=[{"title":"静候","cx":0.5134575569358178,"id":"01"},{"title":"眨眼","cx":0.5145228215767634,"id":"02"},{"title":"戏谑","cx":0.5238095238095238,"id":"03"},{"title":"欢呼","cx":0.4989648033126294,"id":"04"},{"title":"思索","cx":0.5062240663900415,"id":"05"},{"title":"欣喜","cx":0.5093167701863354,"id":"06"},{"title":"示警","cx":0.5134575569358178,"id":"07"},{"title":"担忧","cx":0.5145228215767634,"id":"08"},{"title":"生气","cx":0.5113871635610766,"id":"09"},{"title":"护主","cx":0.5134575569358178,"id":"10"},{"title":"困倦","cx":0.5145228215767634,"id":"11"},{"title":"招呼","cx":0.5134575569358178,"id":"12"},{"title":"摊手","cx":0.5217391304347826,"id":"13"},{"title":"屈肘","cx":0.524896265560166,"id":"14"},{"title":"高举","cx":0.5279503105590062,"id":"15"},{"title":"握拳","cx":0.5217391304347826,"id":"16"},{"title":"提拳","cx":0.533195020746888,"id":"17"},{"title":"雀跃","cx":0.525879917184265,"id":"18"},{"title":"开口","cx":0.5093167701863354,"id":"19"},{"title":"引手","cx":0.524896265560166,"id":"20"},{"title":"指向","cx":0.5341614906832298,"id":"21"},{"title":"结印","cx":0.525879917184265,"id":"22"},{"title":"聚气","cx":0.5124481327800829,"id":"23"},{"title":"凝盾","cx":0.5300207039337475,"id":"24"}];
+    let drag=null,moved=false,point=setting('point',null),memory='',hide,stopped=false;
+    if(!Number.isFinite(point?.x)||!Number.isFinite(point?.y))point=null;
+    const smallDevice=host.matchMedia('(max-width:640px), (pointer:coarse)');
+    function chatBottom(vh,dy){
+      const tops=[doc.querySelector('#chat')?.getBoundingClientRect().bottom,
+        ...['#send_form','#send_textarea'].map(s=>doc.querySelector(s)?.getBoundingClientRect().top)];
+      return Math.min(vh-12,...tops.filter(t=>t>dy+vh*.38).map(t=>t-dy-14));
+    }
+    function place(){
+      if(stopped)return;
+      const vv=host.visualViewport;
+      const dx=vv?.offsetLeft||0,dy=vv?.offsetTop||0;
+      const w=vv?.width||host.innerWidth;
+      const vh=vv?.height||host.innerHeight;
+      const h=chatBottom(vh,dy);
+      const p=pet.getBoundingClientRect().width,q=pet.getBoundingClientRect().height;
+      const x=Math.min(w-p-6,Math.max(6,point?point.x*(w-p):w-p-12));
+      let y=Math.max(5,Math.min(h-q,point?point.y*(h-q):(h-q)*(smallDevice.matches?.58:.55)));
+      if(!point&&!layer.open){
+        const blocked=(top)=>{
+          for(const row of [.12,.5,.88])for(const col of [.3,.73]){
+            for(let node of doc.elementsFromPoint(dx+x+p*col,dy+top+q*row)){
+              if(node===shell||node===doc.body||node.closest?.('#chat .mes'))continue;
+              const r=node.getBoundingClientRect();
+              if(r.width>210||r.height>226||r.width<10||r.height<10)continue;
+              if(node.matches('button,[role=button],iframe')||host.getComputedStyle(node).position==='fixed')return true;
+            }
+          }
+          return false;
+        };
+        for(const v of [y,...[.41,.27,.72,.14,.84,.5].map(n=>n*(h-q))])if(!blocked(v)){y=v;break}
+      }
+      const left=x+p/2<w/2;
+      pet.classList.toggle('left',left);pet.style.left=dx+x+'px';pet.style.top=dy+y+'px';
+      pet.style.bottom='auto';pet.style.right='auto';
+      if(bubble.hidden)return;
+      const space=(left?w-x-p:x)-23;
+      bubble.style.maxWidth=Math.max(100,Math.min(328,space))+'px';
+      bubble.classList.remove('over');bubble.style.left='';bubble.style.right='';bubble.style.top='';
+      if(space<172||bubble.offsetHeight>Math.max(160,h*.45)){
+        bubble.style.maxWidth=Math.min(320,w-20)+'px';
+        bubble.style.left=Math.max(10-x,Math.min(w-x-bubble.offsetWidth-10,p/2-bubble.offsetWidth/2))+'px';
+        bubble.style.right='auto';bubble.classList.add('over');
+        const bh=bubble.offsetHeight;
+        bubble.style.top=Math.max(4-y,Math.min(h-y-bh,y>bh+12?-bh-8:q+8))+'px';
+      }else bubble.style.top=Math.max(4-y,Math.min((q-bubble.offsetHeight)*.47,h-y-bubble.offsetHeight))+'px';
+    }
+    // 从透明动作原画读取姿势，时序单位为秒。
+const artPoses = (() => {
+ const pictures=[];
+    function fetchImage(src){
+      return new Promise((ok,fail)=>{
+        const p=new host.Image();p.decoding='async';p.onload=()=>ok(p);p.onerror=fail;p.src=src;
+      });
+    }
+    const loadOne=i=>{
+      const path='p/'+framesData[i].id+'.webp';
+      return fetchImage(assetRoot+path).catch(()=>fetchImage(assetFallback+path)).then(img=>pictures[i]=img)
+    };
+    const ready=loadOne(0).then(()=>{
+      pictures[0]&&sprite.classList.add('painted');
+      const todo=[1,2,3,6,9,11,...framesData.map((_,i)=>i).filter(i=>![0,1,2,3,6,9,11].includes(i))];
+      async function batch(){while(!stopped&&todo.length){const i=todo.shift();await loadOne(i).catch(()=>{});if(!stopped&&!motionAllowed())puppet.sync()}}
+      for(let n=0;n<5;n++)void batch();
+      return true;
+    });
+const clips={
+  静候:[[0,0],[1.7,1],[1.82,0],[4.22,1],[4.33,0],[4.55,1],[4.65,0],[6.5,0]],
+  戏谑:[[0,0],[.12,18],[.24,19],[.36,20],[.5,2],[1.52,20],[1.78,2],[3.42,20],[3.55,19],[3.71,18],[3.84,0]],
+  欢呼:[[0,0],[.11,15],[.24,16],[.36,3],[.52,17],[.88,3],[1.15,17],[1.52,3],[2.23,16],[2.53,5],[3.25,16],[3.44,15],[3.58,0]],
+  思索:[[0,0],[.18,1],[.34,4],[3.2,1],[3.35,0]],
+  欣喜:[[0,0],[.15,15],[.32,16],[.49,5],[3.12,16],[3.3,15],[3.47,0]],
+  示警:[[0,0],[.08,18],[.19,6],[2.65,18],[2.86,0]],
+  担忧:[[0,0],[.15,18],[.3,7],[2.89,18],[3.05,0]],
+  生气:[[0,0],[.13,15],[.32,8],[2.76,15],[2.96,0]],
+  护主:[[0,0],[.17,15],[.38,21],[.79,22],[1.07,23],[1.29,9],[2.87,23],[3.12,22],[3.31,21],[3.47,15],[3.65,0]],
+  困倦:[[0,0],[.36,1],[.76,10],[2.8,1],[3.81,0]],
+  招呼:[[0,0],[.11,12],[.24,13],[.39,14],[.65,11],[.92,14],[1.13,11],[1.41,14],[1.72,11],[2.03,13],[2.18,12],[2.33,0]],
+  说话:[[0,0],[.2,18],[.42,0],[.61,18],[.84,0],[1.3,18],[1.48,0],[1.71,18],[1.96,0],[2.4,1],[2.51,0]]
+ };
+ const hold={静候:0,戏谑:2,欢呼:3,思索:4,欣喜:5,示警:6,担忧:7,生气:8,护主:9,困倦:10,招呼:11,说话:18};
+ const ease=x=>(x=Math.min(1,Math.max(0,x)),x*x*(3-2*x));
+ function paint(c,name,age,clock,still=false,lift=0){
+   const ctx=c.getContext('2d'),w=c.width,h=c.height;
+   let time=age;
+   if(name!=='静候'&&time>clips[name].at(-1)[0]){
+     time-=clips[name].at(-1)[0];name='静候'
+   }
+   const seq=clips[name];if(name==='静候')time%=6.5;
+   let next=seq.findIndex(([ms])=>ms>time);if(next<0)next=seq.length;
+   const [stamp,id]=seq[Math.max(0,next-1)],prev=seq[Math.max(0,next-2)][1];
+   const fade=still?1:ease((time-stamp)/(name==='静候'?.047:.076));
+   const t=still?0:clock;
+   const pulse=(at,len)=>Math.max(0,Math.sin(Math.PI*Math.min(1,Math.max(0,(time-at)/len))));
+   let dx=0,dy=0,tilt=0,halo=0;
+   if(!still){
+     dy=-.017*Math.sin(t*2.42);tilt=.017*Math.sin(t*1.81);dx=.005*Math.sin(1.75*t);
+     if(name==='欢呼')dy+=.022*pulse(0,.28)-.058*(pulse(.26,.67)+pulse(.95,.69));
+     if(name==='戏谑')tilt-=.043*pulse(.1,3.55);
+     if(name==='示警')dy-=.034*pulse(.09,.57);
+     if(name==='招呼')tilt+=.05*Math.sin(11*time)*pulse(0,2.32);
+     if(name==='护主'){dy+=.02*pulse(.15,.75)-.02*pulse(.9,1.7);halo=pulse(1.18,.66)}
+     if(name==='思索')tilt-=.067*pulse(.21,3.1);
+     if(name==='困倦')tilt+=.073*pulse(.54,2.8);
+     if(name==='生气')dx+=.014*Math.sin(time*36)*pulse(.22,.67);
+     if(name==='担忧')dy+=.009*Math.sin(time*17)*pulse(.3,1.95);
+     if(name==='欣喜')dy-=.031*pulse(.2,.73);
+     tilt-=.085*lift;dy-=.019*lift
+   }
+   ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(w*(.5+dx),h*(.52+dy));ctx.rotate(tilt);
+   // 以靴子中线校准重心。整张原画等比绘制。
+   const draw=(i,a)=>{
+     if(a<=0)return;
+     const pic=pictures[i]||pictures[0],ph=h*.90,pw=ph*pic.naturalWidth/pic.naturalHeight;
+     ctx.globalAlpha=a;ctx.drawImage(pic,-pw*framesData[i].cx,-ph*.529,pw,ph)
+   }
+   if(still||prev===id||fade===1)draw(still?hold[name]:id,1);
+   else{draw(prev,1-fade);ctx.globalCompositeOperation='lighter';draw(id,fade);ctx.globalCompositeOperation='source-over'}
+   if(halo>0){
+     ctx.globalAlpha=halo*.8;ctx.strokeStyle='#ffdfa3';ctx.lineWidth=w*.007;
+     ctx.shadowBlur=w*.055;ctx.shadowColor='#be84ff';ctx.beginPath();
+     ctx.arc(0,-h*.014,w*(.14+.33*ease((time-1.18)/.66)),0,Math.PI*2);ctx.stroke()
+   }
+   ctx.restore();c.dataset.frame=String(still?hold[name]:id);
+ }
+ return {paint,ready,clips,hold};
+})();
+const puppet=(()=>{
+ const small=host.matchMedia('(max-width:640px), (pointer:coarse)'),reduce=host.matchMedia('(prefers-reduced-motion: reduce)');
+ const key='dibing.spirit.size.v1';
+ let size=0;
+ try{const choice=host.localStorage.getItem(key);if(['0','1','2'].includes(choice))size=Number(choice)}catch{}
+ let test=null,frame=0,last=0,start=0,clock=0,holding=0,loaded=false,action='静候';
+ function build(target){
+   const c=doc.createElement('canvas');c.className='ling';c.width=300;c.height=400;
+   c.style.cssText='width:100%;height:100%;display:block;pointer-events:none';c.setAttribute('aria-hidden','true');
+   target.prepend(c);return c
+ }
+ const live=build(sprite);
+ function dimensions(){
+   const k=[1,1.5,2][size],w=(small.matches?48.96:78)*k,h=(small.matches?65.28:104)*k;
+   shell.style.setProperty('--pet',w+'px');
+   shell.style.setProperty('--pet-h',h+'px');
+   if(test?.el.isConnected){test.el.style.setProperty("--pet",w+"px");test.el.style.setProperty("--pet-h",h+"px");} if(test?.el.isConnected)test.measure.textContent=+w.toFixed(2)+' × '+ +h.toFixed(2)+' px';
+   place()
+ }
+ function tick(now){
+   frame=0;
+   if(stopped||!loaded||doc.hidden)return;
+   if(test&&!test.el.isConnected)test=null;
+   if(!test&&layer.open)return;
+   const calm=shell.classList.contains('calm')||reduce.matches;
+   const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+   clock+=dt;holding+=((drag?1:0)-holding)*(1-Math.exp(-12*dt));
+   if(test){
+     const span=artPoses.clips[test.action].at(-1)[0]+1.2;
+     artPoses.paint(test.r,test.action,(clock-test.start)%span,clock,calm)
+   }else artPoses.paint(live,action,calm?0:clock-start,clock,calm,holding);
+   if(!calm)frame=host.requestAnimationFrame(tick)
+ }
+ function sync(){host.cancelAnimationFrame(frame);last=host.performance.now();tick(last)}
+ function settings(mount){
+   const box=doc.createElement('div');box.className='spirit-controls';
+   box.innerHTML='<div class="model"></div><div class="sizing"><b>玄觞大小</b><small></small><div role="group" aria-label="玄觞大小"></div><select aria-label="动作预览"></select></div>';
+   mount.append(box);
+   test={el:box,measure:box.querySelector('small'),r:build(box.querySelector('.model')),action:'招呼',start:clock};
+   const list=box.querySelector('select');
+   for(const name of Object.keys(artPoses.clips))list.add(new host.Option('预览 · '+name,name));
+   list.value=test.action;
+   list.onchange=()=>{test.action=list.value;test.start=clock;sync()};
+   const tabs=box.querySelector('[role=group]');
+   for(const [i,text] of ['小','中','大'].entries()){
+     const b=doc.createElement('button');b.textContent=text;b.type='button';b.setAttribute('aria-pressed',String(size===i));
+     b.onclick=()=>{
+       size=i;try{host.localStorage.setItem(key,String(i))}catch{}
+       for(const el of tabs.children)el.setAttribute('aria-pressed',String(el===b));
+       dimensions()
+     };tabs.append(b)
+   }
+   mount.addEventListener('close',()=>{test=null;sync()},{once:true});dimensions();sync()
+ }
+ small.addEventListener('change',dimensions);
+ reduce.addEventListener('change',sync);
+ doc.addEventListener('visibilitychange',sync);
+ artPoses.ready.then(()=>{if(!stopped){loaded=true;sync()}}).catch(()=>{sprite.classList.add("failed")});
+ return {stop(){host.cancelAnimationFrame(frame);small.removeEventListener("change",dimensions);reduce.removeEventListener("change",sync);doc.removeEventListener("visibilitychange",sync)},dimensions,settings,sync,respond(name){action=name||'静候';start=clock;sync()}};
+})();
+
+    const anchor=()=>fallbackHook;
+    function relocate(){
+      const target=layer.open?layer:inlineOn&&anchor()?.isConnected?anchor():layer;
+      if(panel.parentNode!==target)target.append(panel);
+      panel.hidden=!layer.open&&target===layer;
+      if(layer.open)panel.style.setProperty('display','block');else panel.style.removeProperty('display');
+    }
+    function close(){
+      if(layer.open)layer.close();
+      relocate();puppet.sync();place()
+    }
+    function open(){
+      if(stopped||layer.open)return;
+      bubble.hidden=true;
+      if(presentation?.collapsed)panel.shadowRoot?.querySelector('.armory-fold')?.click();
+      layer.append(panel);panel.hidden=false;layer.showModal();layer.scrollTop=0;relocate();puppet.sync()
+    }
+    layer.addEventListener('close',()=>{if(!stopped){relocate();puppet.sync();place()}});
+    layer.addEventListener('click',e=>{if(e.target===layer)close()});
+    sprite.onpointerdown=e=>{
+      if(e.button!==0||!e.isPrimary)return;
+      const a=pet.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,l:a.left,t:a.top,id:e.pointerId};
+      moved=false;sprite.setPointerCapture(e.pointerId);
+    };
+    sprite.onpointermove=e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      const a=e.clientX-drag.x,b=e.clientY-drag.y;
+      if(Math.hypot(a,b)>5)moved=true;if(!moved)return;
+      const vv=host.visualViewport,vh=vv?.height||host.innerHeight,dy=vv?.offsetTop||0;
+      const bottom=chatBottom(vh,dy);
+      point={x:(drag.l+a-(vv?.offsetLeft||0))/Math.max(1,(vv?.width||host.innerWidth)-pet.offsetWidth),y:(drag.t+b-dy)/Math.max(1,bottom-pet.offsetHeight)};
+      place()
+    };
+    sprite.onpointerup=sprite.onpointercancel=()=>{
+      if(moved&&drag){point.x=point.x<.5?.025:.975;point.y=Math.max(.02,Math.min(.98,point.y));storeSetting('point',point);place()}
+      drag=null
+    };
+    sprite.onclick=e=>{if(!moved||!e.detail)open()};
+    bubble.onclick=()=>bubble.hidden=true;
+    const input=doc.querySelector('#send_textarea');
+    const ro=host.ResizeObserver&&new host.ResizeObserver(place);if(input)ro?.observe(input);
+    if(doc.querySelector('#chat'))ro?.observe(doc.querySelector('#chat'));
+    host.addEventListener('resize',place);
+    host.visualViewport?.addEventListener('resize',place);host.visualViewport?.addEventListener('scroll',place);
+    const fx=()=>{shell.classList.toggle('calm',!motionAllowed());puppet.sync()};
+    puppet.dimensions();fx();
+    const layoutTimer=setTimeout(place,1900);
+    function update(view){
+      relocate();
+      pet.classList.toggle('sleep',!view.details.帝灵修为);
+      const pending=canAscendFrom(view.details.帝灵修为,view.data)&&view.details.修为进度===100;
+      pet.classList.toggle('pending',pending);
+      sprite.title=pending?'玄觞 · 待晋升':'伴生帝兵';
+      if(view.mvuPending||busy()){bubble.hidden=true;return}
+      const id=voiceStamp(view);
+      const entry=view.details.碎语.find(x=>x.id===id);
+      const token=view.chatKey+id+JSON.stringify(entry||null);
+      if(token===memory)return;
+      memory=token;
+      clearTimeout(hide);bubble.hidden=true;
+      if(entry&&view.details.帝灵修为&&!view.details.休养中&&!layer.open){
+        $('#speech').textContent=entry.话语.join('\n');bubble.hidden=false;
+        hide=setTimeout(()=>bubble.hidden=true,10000);
+      }
+      puppet.respond(entry?.动作||'静候');place()
+    }
+    function settings(dialog){
+      puppet.settings(dialog);
+      const opt=button('',()=>{
+        inlineOn=!inlineOn;storeSetting('inline',inlineOn);
+        opt.setAttribute('aria-checked',String(inlineOn));relocate();schedule(0)
+      });
+      opt.className='motion-switch';opt.setAttribute('role','switch');opt.setAttribute('aria-checked',String(inlineOn));
+      opt.append(icon('mark'),el('span','在正文显示帝兵面板'),el('i'));opt.style.marginBottom='10px';dialog.append(opt)
+    }
+    function destroy(){
+      stopped=true;clearTimeout(hide);clearTimeout(layoutTimer);if(layer.open)layer.close();
+      ro?.disconnect();host.removeEventListener('resize',place);
+      host.visualViewport?.removeEventListener('resize',place);host.visualViewport?.removeEventListener('scroll',place);
+      puppet.stop();panel.remove();shell.remove();
+    }
+    return {panel,layer,close,settings,fx,update,destroy}
+  }
+
   function render(view) {
     if (popup?.branch && popup.branch !== view?.branch) closePopup();
     const weapon = view?.details;
@@ -2799,22 +3207,21 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
       messageNode = [...doc.querySelectorAll('#chat .mes[mesid]')].findLast((node) => visibleIds.has(node.getAttribute('mesid')));
     }
     const place = messageNode && (messageNode.querySelector('.mes_text') || messageNode);
-    let hook = lastNode && (
-      (event && lastNode.querySelector('[data-dibing-event="DibingEvent"]')) ||
-      (view.last.message.includes(formTag) && lastNode.querySelector('[data-dibing-event="DibingForm"]')) ||
-      (state && lastNode.querySelector('[data-dibing-event="DibingState"]')));
-    if (fallbackHook && (hook || fallbackHook.parentElement !== place)) {
-      fallbackHook.remove();
-      fallbackHook = null;
+    if(!canMount){
+      closePopup();floating?.destroy();floating=null;
+      fallbackHook?.remove();fallbackHook=null;activeHook=null;
+      return;
     }
-    if (place && !hook) {
-      if (!fallbackHook) {
-        fallbackHook = el('div');
-        place.append(fallbackHook);
-      }
-      hook = fallbackHook;
+    floating??=createFloat();
+    if(fallbackHook && (!inlineOn||fallbackHook.parentNode!==place)){
+      fallbackHook.remove();fallbackHook=null;
     }
-    if (activeHook && activeHook !== hook) {
+    if(inlineOn&&place&&!fallbackHook){
+      fallbackHook=el('div');fallbackHook.dataset.dibingInline='';place.append(fallbackHook);
+    }
+    floating.update(view);
+    const hook=floating.panel;
+  if (activeHook && activeHook !== hook) {
       activeHook.shadowRoot?.replaceChildren();
       mounts.delete(activeHook);
     }
@@ -2823,11 +3230,11 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
 
     const root = hook.shadowRoot || hook.attachShadow({ mode: 'open' });
     const locked = view.mvuPending || busy();
-    const activeForm = !weapon.器形 && view.hasFormEvent;
+    const activeForm = !weapon.器形 && (view.hasFormEvent||!!event||state);
     const plan = weapon.待修部位;
     const requirements = [...(plan?.材料 || []), ...promotionNeeds(weapon)];
     const changes = roundChanges(view);
-    const signature = JSON.stringify([view.branch, event, activeForm, locked, view.mvuPending, weapon, view.affection,
+    const signature = JSON.stringify([view.branch,inlineOn, event, activeForm, locked, view.mvuPending, weapon, view.affection,
       inXianWorld(view.data), view.currentRecord?.本轮晋升, workFeedback(view), changes, view.currentRecord?.补判, techniqueProgress(view), view.item.描述,
       siteReady(view.data, plan), requirements.map(({ 名称 }) => bagCount(view.data, 名称))]);
     if (mounts.get(hook) === signature) return;
@@ -2897,7 +3304,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     }
     syncTechniqueNotes(data,view.details,after);
     if (view.registered) clearLegacy(data);
-    return {data,state};
+    return {data,state:withVoice(view,state)};
   }
 
   async function commitTurn(view) {
@@ -2996,7 +3403,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     observer = new host.MutationObserver((mutations) => {
       const messageNodes = '.mes, .mes_text, [data-dibing-event]';
       if (mutations.some((mutation) => [...mutation.addedNodes, ...mutation.removedNodes].some((node) =>
-        node === activeHook || node.matches?.(messageNodes) || node.querySelector?.(messageNodes)))) schedule();
+        node === activeHook || node === fallbackHook || node.matches?.(messageNodes) || node.querySelector?.(messageNodes)))) schedule();
     });
     observer.observe(doc.body, { childList: true, subtree: true });
     schedule(0);

@@ -1,4 +1,4 @@
-// 伴生帝兵 v1.5.0
+// 伴生帝兵 v1.5.1
 (async function setupDibing() {
   const host = window.parent || window;
   const doc = host.document;
@@ -155,7 +155,15 @@
 .frame .journal-tabs,.frame .managebar{display:flex;gap:12px;align-items:center;font-size:clamp(14px,1.4vw,19px);color:#d7bdd8}
 .frame .journal-tabs button,.frame .managebar button{cursor:pointer;padding:7px 0;white-space:nowrap}
 .frame .journal-tabs button:last-child,.frame .managebar button:last-child{margin-left:auto;font-size:14px;color:#ecc582}
-.frame .managebar{font-size:14px;position:sticky;top:0;background:#24172dee;z-index:4}
+.frame .managebar{font-size:14px;background:#24172dee}
+.frame .reader.record-panel{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.record-panel>.journal-tabs,.record-panel>.managebar{flex:none}
+.frame .record-panel>.journal-tabs{margin:0;flex-wrap:nowrap;border-bottom:1px solid #dfb57450}
+.frame .record-panel>.journal-tabs button:hover:enabled{background:transparent;color:#fff2c9;text-shadow:0 0 8px #ffbf747a}
+.record-panel>.armory-log li:first-child{border-top:0}
+.record-panel>.armory-log{scroll-padding-top:3px}
+.record-panel>.armory-log{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#a88763 #271b32;overscroll-behavior:contain}
+.record-panel>.armory-log:focus-visible{outline:1px solid #eac684;outline-offset:1px}
 .frame .managebar[hidden]{display:none}
 .frame .journal-tabs .chosen{color:#ffe3a3;border-bottom:1px solid #ffd198}
 .frame .armory-log .trash{grid-area:1/2/3/3;padding:7px;color:#efb8a8;cursor:pointer}
@@ -434,7 +442,11 @@ svg{display:block}
  background-image:var(--filigree);background-repeat:no-repeat;background-size:300% 100%;
 }
 .ruyi{background-position:0% 50%}
-.treasure-flower{background-position:50% 50%}
+.formation{position:absolute;display:block;aspect-ratio:1;pointer-events:none}
+.formation svg{width:100%;height:100%;overflow:visible}
+.formation .array-outer,.formation .array-inner{transform-box:fill-box;transform-origin:50% 50%}
+.book .formation::after{content:"";position:absolute;inset:38%;border-radius:50%;background:radial-gradient(#fffdea9e,transparent 70%);box-shadow:0 0 12px #ed9fffab}
+
 .moon-butterfly{background-position:100% 50%}
 .head{
  background:linear-gradient(105deg,#21132bc0,#35203e94 24%,#251a2ed9 45%,#251a2ee6 64%,#39244091 97%),var(--silk) center 52% / 202px 202px repeat;
@@ -464,9 +476,9 @@ svg{display:block}
  border-left:1px solid #dbb17c94;border-right:1px solid #d6ae786b;
  background:repeating-linear-gradient(38deg,#c6975d24 0 1px,#472a4bdb 1px 4px);
 }
-.book .treasure-flower{
+.book .formation{
  width:clamp(104px,9.2vw,143px);right:38px;top:50%;transform:translateY(-50%);
- filter:saturate(.80) brightness(.96) drop-shadow(0 2px 2px #1b0d1bbf);
+ filter:drop-shadow(0 0 3px #c275ff77);
 }
 .book .section-label, .book h3, .book-line, .section-open{position:relative;z-index:1}
 .section-open{position:absolute}
@@ -502,13 +514,13 @@ svg{display:block}
 .detail-box>.ruyi.se{right:0;bottom:0;transform:rotate(180deg)}
 .detail-head{position:relative}
 @container dibing (max-width:1100px){
-.book .treasure-flower{width:clamp(70px,8.1vw,93px);right:23px}
+.book .formation{width:clamp(70px,8.1vw,93px);right:23px}
 .name-thread{left:145px;right:66px}
 }
 @container dibing (max-width:800px){
 .head .brand:after{display:none}
 .head{background-size:auto,155px 155px}
-.book .treasure-flower{width:89px;right:31px}
+.book .formation{width:89px;right:31px}
 .name-thread{left:128px;right:60px;bottom:16px}
 .portrait .moon-butterfly{right:12px;bottom:5px}
 }
@@ -524,7 +536,7 @@ svg{display:block}
 .hero-line{inset:5px}
 .weapon-type{left:23px;top:15px}
 .book{background-size:auto,142px 142px}
-.book .treasure-flower{width:clamp(78px,22vw,100px);right:29px}
+.book .formation{width:clamp(78px,22vw,100px);right:29px}
 .journal{background-size:auto,148px 148px}
 .portrait .moon-butterfly{width:43px;right:9px;bottom:4px}
 .name-thread{left:113px;right:58px;bottom:10px}
@@ -532,7 +544,7 @@ svg{display:block}
 .cult{background-size:auto,auto,110px 110px}
 }
 @container dibing (max-width:365px){
-.book .treasure-flower{width:73px;right:24px}
+.book .formation{width:73px;right:24px}
 .name-thread{left:108px;right:55px}
 }
 :is(.hero,.work-panel)[data-art="dao"] .hero-art{background-image:var(--db-dao,none)}
@@ -610,7 +622,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
 }
 @container dibing (max-width:800px){
  .head{height:auto;gap:0 7px;padding:0 12px}.armory-panes{min-height:282px;aspect-ratio:1.55}
- .journal{display:block}.lower{grid-template-columns:1fr 1fr}.book .treasure-flower{right:9px;width:56px;opacity:.50}.book-title{font-size:20px;max-width:90%}.book .section-open{right:8px;top:6px}
+ .journal{display:block}.lower{grid-template-columns:1fr 1fr}.book .formation{right:9px;width:56px;opacity:.50}.book-title{font-size:20px;max-width:90%}.book .section-open{right:8px;top:6px}
 }
 @container dibing (max-width:640px){
  .armory-panes{order:0;min-height:0;aspect-ratio:auto;height:clamp(246px,65cqw,320px)}
@@ -619,7 +631,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
  .weapon-title{font-size:clamp(30px,8cqw,46px);max-height:1.15em}
  .weapon-note{max-width:100%;max-height:3.1em;line-height:1.5;font-size:12px;margin-top:4px}
  .hero-actions .primary{padding:4px 9px}.form-area form input{width:125px}
- .lower{grid-template-columns:1fr}.book .treasure-flower{width:77px;right:27px;opacity:1}.book-title{font-size:24px;margin:5px 0 7px;max-width:65%}
+ .lower{grid-template-columns:1fr}.book .formation{width:77px;right:27px;opacity:1}.book-title{font-size:24px;margin:5px 0 7px;max-width:65%}
  .reader{padding:12px}.reader h3{font-size:20px}.armory-promotion span{font-size:11px}
 }
 @container dibing (max-width:327px){
@@ -627,14 +639,14 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
  .main-nav{justify-self:stretch;justify-content:space-between}.brand{gap:4px}.brand h1{font-size:19px}.brand-mark{width:25px}
  .head .tools{gap:5px}.changes{font-size:11px}.hero .ruyi{width:48px}.hero .ruyi.ne,.hero .ruyi.sw{width:29px}
  .weapon-interior{inset:24% 9px 8px 11px}.hero .actions{gap:4px}.hero .actions button{font-size:12px;padding:3px 7px}
- .book .treasure-flower{width:61px;right:20px}.book-title{font-size:20px}.name-thread{left:104px;right:46px}
+ .book .formation{width:61px;right:20px}.book-title{font-size:20px}.name-thread{left:104px;right:46px}
  .spirit-stats{padding:7px 8px 12px}.cult{padding:8px;gap:6px}.ascend{padding-left:7px}
 }
 @media(max-width:460px){.sheet,.promotion{padding:14px}.sheet .detail-head h2{font-size:21px}}
 @container dibing (max-width:235px){
  .head{padding-inline:6px}.brand h1{font-size:16px;letter-spacing:1px}.brand-mark{width:17px;height:24px}
  .tools .api-launch{font-size:11px;gap:3px}.fold{padding-left:5px;margin-left:0}.head .tools{gap:4px}
- .board{padding:5px}.book .treasure-flower{width:45px;right:14px}.name-thread{display:none}
+ .board{padding:5px}.book .formation{width:45px;right:14px}.name-thread{display:none}
 }
 
 .main-nav .nav-item:not(.active) i {display:none}
@@ -781,7 +793,9 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
   :host([data-dibing-motion="on"]) .api-launch .icon {transition:transform .45s ease}
   :host([data-dibing-motion="on"]) .api-launch:hover .icon {transform:rotate(60deg)}
   :host([data-dibing-motion="on"]) .motion-switch i::before {transition:transform .2s ease}
-  :host([data-dibing-motion="on"]) .book:hover .treasure-flower {animation:flower-turn 8s linear infinite}
+
+  :host([data-dibing-motion="on"]) .array-outer {animation:array-turn 60s linear infinite}
+  :host([data-dibing-motion="on"]) .array-inner {animation:array-turn 90s linear infinite reverse}
   :host([data-dibing-motion="on"]) dialog[open] {animation:reveal-sheet .23s ease-out}
   :host([data-dibing-motion="on"]) .manual-detail:not([hidden]) {animation:reveal-sheet .2s ease-out}
   @keyframes ember-rise {
@@ -796,10 +810,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     98%,100% {opacity:0;transform:translateX(65%)}
   }
   @keyframes thread-shine {0%,46% {background-position:135% 0} 88%,100% {background-position:-35% 0}}
-  @keyframes flower-turn {
-    from {transform:translateY(-50%) rotate(0)}
-    to {transform:translateY(-50%) rotate(360deg)}
-  }
+  @keyframes array-turn {to{transform:rotate(1turn)}}
   @keyframes unfold-rule {from {transform:scaleX(.1)} to {transform:scaleX(1)}}
   @keyframes gem-light {50% {opacity:.58;filter:drop-shadow(0 0 5px #f3bbff)}}
   @keyframes ascend-mark {50% {transform:translateY(-3px);filter:drop-shadow(0 0 6px #ffcf77)}}
@@ -2445,6 +2456,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
   let journalMode=0;
   function logPanel(view){
     const panel=overview('帝兵记载','',''),list=named('ol','armory-log');
+    panel.classList.add('record-panel');
     const top=panel.querySelector('header'),bar=named('div','managebar'),picked=new Set();
     const tabs=['帝兵记载','玄觞碎语'];
     let tab=journalMode,manage=false;
@@ -2480,7 +2492,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     }
     function paint(){
       top.replaceChildren();top.classList.add('journal-tabs');
-      tabs.forEach((t,i)=>{const b=button(t,()=>{journalMode=tab=i;manage=false;picked.clear();paint()});b.className=tab===i?'chosen':'';top.append(b)});
+      tabs.forEach((t,i)=>{const b=button(t,()=>{journalMode=tab=i;list.scrollTop=0;manage=false;picked.clear();paint()});b.className=tab===i?'chosen':'';top.append(b)});
       const edit=button(manage?'完成':'管理',()=>{manage=!manage;picked.clear();paint()});edit.disabled=!!(busy()||view.mvuPending);top.append(edit);
       list.replaceChildren();const ids=docs[tab].map((e,i)=>i).reverse();
       const del=button('删除（'+picked.size+'）',()=>confirmDelete([...picked]));del.disabled=!picked.size;
@@ -2501,7 +2513,41 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
       }
       if(!ids.length)list.append(el('li','暂无'+tabs[tab]));
     }
-    panel.append(bar,list);paint();return panel;
+    list.tabIndex=0;panel.append(bar,list);paint();return panel;
+  }
+
+  function techniqueArray() {
+    const seal = named('span','formation');
+    seal.setAttribute('aria-hidden','true');
+    const wheel = (n, draw) => Array.from({length:n},(_,i) =>
+      '<g transform="rotate('+(360*i/n)+')">'+draw(i)+'</g>').join('');
+    const signs = [7,3,5,1,0,4,2,6];
+    const rim = wheel(8,i=>{
+      const trigrams = [0,1,2].map(row=>'M-9 '+(-87+row*5)+(signs[i] & (4>>row)?'h18':'h7m4 0h7')).join('');
+      return '<path d="'+trigrams+'" stroke="#fff0be" stroke-width="3"/>'+
+        '<path d="M-28 -88Q0 -98 28 -88M-21 -68L-12 -72H12L21 -68" stroke="#f8ba58" stroke-width="1.9"/>'+
+        '<g transform="rotate(22.5)"><path d="M0 -101L7 -83 0 -63 -7 -83Z" fill="#51255a" stroke="#ffc867" stroke-width="2"/>'+
+        '<path d="M0 -97L3.4 -83 0 -74 -3.4 -83Z" fill="#ffebac" stroke="none"/>'+
+        '<circle cy="-83" r="2.3" fill="white" stroke="none"/></g>';
+    });
+    const needles = wheel(8,i=>'<path d="M0 -65L7 -41 0 -28 -7 -41Z" fill="#371445" stroke="#ffe088" stroke-width="2"/>'+
+      '<path d="M0 -59L2.6 -41 0 -35 -2.6 -41Z" fill="'+(i%2?'#efc4ff':'#fff4ab')+'" stroke="none"/>'+
+      '<g transform="rotate(22.5)"><circle cy="-54" r="2.4" fill="#fee8ff" stroke="#ffbf75"/></g>');
+    seal.innerHTML =
+      '<svg viewBox="0 0 208 208" fill="none" stroke="#f5c275" stroke-width="1.4" stroke-linejoin="round">'+
+      '<defs><radialGradient id="db-arcane-glow"><stop stop-color="#fffaff"/><stop offset=".13" stop-color="#dfadff"/>'+
+      '<stop offset=".32" stop-color="#9c51db"/><stop offset=".66" stop-color="#532365"/><stop offset="1" stop-color="#21102f" stop-opacity=".68"/></radialGradient></defs>'+
+      '<g transform="translate(104 104)"><circle r="97" fill="url(#db-arcane-glow)" stroke="#ffca76"/>'+
+      '<g class="array-outer"><circle r="94" stroke-width="3" pathLength="360" stroke-dasharray="33 12" stroke-dashoffset="16.5"/>'+
+      '<circle r="69" stroke="#ffe7b0" stroke-width="2"/>'+rim+'</g>'+
+      '<g class="array-inner"><circle r="65" stroke="#ebafff" stroke-width="1.7"/>'+
+      '<path d="M0 -64L45 45 -64 0 45 -45 0 64 -45 -45 64 0 -45 45Z" stroke="#ffdf9c" stroke-width="2"/>'+
+      '<circle r="52" stroke="#fff2c1" stroke-dasharray="1.9 3.2"/>'+needles+'</g>'+
+      '<circle r="26" fill="#3b165f" stroke="#ffe095" stroke-width="2.8"/>'+
+      '<circle r="21" fill="#854ac6" stroke="#e6aaff" stroke-width="1.6"/>'+
+      '<path d="M0 -26L5 -6 17 0 5 6 0 26 -5 6 -17 0 -5 -6Z" fill="#fff9df" stroke="#ffce68"/>'+
+      '<path d="M0 -13L4 0 0 13 -4 0Z" fill="#bf7dff" stroke="none"/></g></svg>';
+    return seal;
   }
 
   function summaryCards(view, select) {
@@ -2520,7 +2566,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     }
     const book = card('book','所修功法','book','technique');
     const technique = techniqueLevel(view.data);
-    book.append(ornament('treasure-flower'),named('strong','book-title', techniqueName));
+    book.append(techniqueArray(),named('strong','book-title', techniqueName));
     const line = named('span','book-line');
     if (technique) {
       line.append(named('span','step',techniqueChapters[technique-1].level),
@@ -2916,7 +2962,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
   function createFloat(){
     const shell=doc.createElement('div');shell.id='dibing-xuanshang';
     const shadow=shell.attachShadow({mode:'open'});
-    shadow.innerHTML="<style>#pet{position:fixed;width:var(--pet);z-index:2147483647;right:5vw;bottom:calc(var(--foot) + 26px);user-select:none;-webkit-user-select:none}\n#sprite{height:var(--pet-h);position:relative;width:100%;display:block;touch-action:none;cursor:grab;isolation:isolate;-webkit-tap-highlight-color:transparent}\n#sprite:active{cursor:grabbing}\n#sprite .ling{filter:drop-shadow(0 2px 2px #18072996) drop-shadow(0 0 5px #daaffb73)}\n#pet.left .ling{scale:-1 1}\n#sprite:before{content:\"\";position:absolute;inset:10% -14% -5%;background:radial-gradient(ellipse,#cc9cff75,transparent 68%);z-index:-1}\n#sprite:after{content:\"\";position:absolute;bottom:-3%;left:11%;width:78%;height:9%;border-radius:50%;border:1px solid #ffdfa58a;box-shadow:0 0 10px #ba76ff80,inset 0 0 9px #d3a2ff87;background:radial-gradient(ellipse,#edbcffaf,#8244cf38 56%,transparent 60%);z-index:-1}\n.spark{position:absolute;width:7%;height:8%;background:#fff4b5;clip-path:polygon(50% 0,62% 39%,100% 50%,62% 60%,50% 100%,37% 60%,0% 50%,37% 40%);animation:twinkle 2.4s ease-in-out infinite;pointer-events:none}\n.spark.a{left:5%;top:20%}.spark.b{right:8%;top:8%;animation-delay:-.9s}.spark.c{right:10%;bottom:9%;animation-delay:-.3s}\n@keyframes twinkle{50%{opacity:.3;scale:.55}}\n#bubble{--bg:#2e1b42;position:absolute;right:calc(100% + 14px);top:var(--offset,10px);display:block;width:max-content;max-width:calc(100vw - var(--pet) - 44px);text-align:left;color:#fff5e9;padding:15px 24px 17px;border-radius:17px;border:1px solid #f2c986;box-shadow:inset 0 0 0 4px #271836,inset 0 0 0 5px #ecc27c45,0 8px 30px #110618aa,0 0 20px #ad73eb3d;background:radial-gradient(ellipse at 0% 5%,#57326699,transparent 77%),linear-gradient(95deg,#21132eea,#2e1b42 98%),var(--silk,none) center/180px;backdrop-filter:blur(10px);animation:appear .32s ease-out}\n#bubble:before{content:\"\";position:absolute;width:13px;height:13px;top:53%;right:-8px;background:var(--bg);border:solid #f2c986;border-width:1px 1px 0 0;transform:rotate(45deg)}\n#pet.left #bubble{right:auto;left:calc(100% + 14px)}\n#pet.left #bubble:before{right:auto;left:-8px;transform:rotate(225deg)}\n.tag{color:var(--gold);font:21px STXingkai,var(--kai);gap:8px;letter-spacing:3px;margin-bottom:5px}\n.tag svg{width:22px;height:22px;fill:#ce95ff66;stroke:#f3cbff;stroke-width:1}\n.tag:after{content:'';height:1px;background:linear-gradient(90deg,#e3ba7288,#b899b122);flex:1}\n.tag i{order:2;width:6px;height:6px;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 7px #fece85}\n#speech{white-space:pre-line;font:19px/1.6 var(--kai);letter-spacing:.015em}\n@keyframes appear{from{opacity:0;transform:translateY(6px)}}\n:host{all:initial;--gold:#f8d597;--kai:\"KaiTi\",\"STKaiti\",\"Noto Serif SC\",serif;--pet:78px;--pet-h:104px;color-scheme:dark}\n*{box-sizing:border-box}button{font:inherit;background:none;padding:0;border:0;cursor:pointer;color:inherit}button:focus-visible{outline:1px solid #efcc88}\n[hidden]{display:none!important}\n#layer:not([open]){display:none}\n#layer[open]{display:flex;position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));border:none;overflow:auto;overscroll-behavior:contain;background:transparent;scrollbar-width:thin}\n#layer::backdrop{background:#100919b8;backdrop-filter:blur(6px)}\n#db-content{display:block;width:min(1150px,100%);margin:auto;min-width:0}\n#pet{font-family:var(--kai);line-height:1.1}\n#sprite:not(.painted){background:radial-gradient(ellipse,#8756a4,#322242 62%,transparent 68%);color:#ffe5b4}\n#sprite:not(.painted) canvas{display:none!important}\n#sprite:not(.painted):after{content:'帝兵';width:100%;height:auto;left:0;bottom:43%;background:none;border:0;box-shadow:none;font:14px var(--kai);text-align:center}\n.tag{display:flex;align-items:center}.tag svg{stroke-linejoin:round}\n#bubble{max-height:45dvh;overflow-wrap:anywhere}\n#speech{display:block;max-height:30dvh;overflow:auto}\n#bubble.over:before{display:none}\n#pet.sleep #sprite{filter:saturate(.48)}\n#pet.pending #sprite .ling{filter:drop-shadow(0 0 7px gold)}\n#pet.pending:after{content:'待晋升';font:12px var(--kai);color:#fff4c2;background:#462656ed;border:1px solid #f6ce80;position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);white-space:nowrap;border-radius:8px;padding:1px 4px;pointer-events:none}\n:host(.calm) *{animation:none!important}\n@media(max-width:730px),(pointer:coarse){\n#bubble{padding:12px 15px 13px;border-radius:13px}\n#speech{font-size:clamp(14px,4.08vw,18px);letter-spacing:0}\n.tag{font-size:18px;margin-bottom:3px}.tag svg{width:18px;height:18px}\n}\n</style><div id=\"pet\">\n<button id=\"bubble\" aria-label=\"收起碎语\"><span class=\"tag\"><svg viewBox=\"0 0 25 24\"><path d=\"M12.5 14Q8 3 1 3Q1 13 8 14Q2 19 7 21Q11 22 12.5 14Q14 22 18 21Q23 19 17 14Q24 13 24 3Q17 3 12.5 14M12.5 14Q13 9 16 7M12.5 14Q12 9 9 7\"/></svg>玄觞<i></i></span><span id=\"speech\"></span></button>\n<button id=\"sprite\" aria-label=\"打开伴生帝兵\" aria-haspopup=\"dialog\"><i class=\"spark a\"></i><i class=\"spark b\"></i><i class=\"spark c\"></i></button>\n</div>\n<dialog id=\"layer\" aria-label=\"伴生帝兵\"></dialog>";
+    shadow.innerHTML="<style>#pet{position:fixed;width:var(--pet);z-index:2147483647;right:5vw;bottom:calc(var(--foot) + 26px);user-select:none;-webkit-user-select:none}\n#sprite{height:var(--pet-h);position:relative;width:100%;display:block;touch-action:none;cursor:grab;isolation:isolate;-webkit-tap-highlight-color:transparent}\n#sprite:active{cursor:grabbing}\n#sprite .ling{filter:drop-shadow(0 2px 2px #18072996) drop-shadow(0 0 5px #daaffb73)}\n#pet.left .ling{scale:-1 1}\n#sprite:before{content:\"\";position:absolute;inset:10% -14% -5%;background:radial-gradient(ellipse,#cc9cff75,transparent 68%);z-index:-1}\n#sprite:after{content:\"\";position:absolute;bottom:-3%;left:11%;width:78%;height:9%;border-radius:50%;border:1px solid #ffdfa58a;box-shadow:0 0 10px #ba76ff80,inset 0 0 9px #d3a2ff87;background:radial-gradient(ellipse,#edbcffaf,#8244cf38 56%,transparent 60%);z-index:-1}\n.spark{position:absolute;width:7%;height:8%;background:#fff4b5;clip-path:polygon(50% 0,62% 39%,100% 50%,62% 60%,50% 100%,37% 60%,0% 50%,37% 40%);animation:twinkle 2.4s ease-in-out infinite;pointer-events:none}\n.spark.a{left:5%;top:20%}.spark.b{right:8%;top:8%;animation-delay:-.9s}.spark.c{right:10%;bottom:9%;animation-delay:-.3s}\n@keyframes twinkle{50%{opacity:.3;scale:.55}}\n:host{all:initial;--gold:#f8d597;--kai:\"KaiTi\",\"STKaiti\",\"Noto Serif SC\",serif;--pet:78px;--pet-h:104px;color-scheme:dark}\n*{box-sizing:border-box}button{font:inherit;background:none;padding:0;border:0;cursor:pointer;color:inherit}button:focus-visible{outline:1px solid #efcc88}\n[hidden]{display:none!important}\n#layer:not([open]){display:none}\n#layer[open]{display:flex;position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));border:none;overflow:auto;overscroll-behavior:contain;background:transparent;scrollbar-width:thin}\n#layer::backdrop{background:#100919b8;backdrop-filter:blur(6px)}\n#db-content{display:block;width:min(1150px,100%);margin:auto;min-width:0}\n#pet{font-family:var(--kai);line-height:1.1}\n#sprite:not(.painted){background:radial-gradient(ellipse,#8756a4,#322242 62%,transparent 68%);color:#ffe5b4}\n#sprite:not(.painted) canvas{display:none!important}\n#sprite:not(.painted):after{content:'帝兵';width:100%;height:auto;left:0;bottom:43%;background:none;border:0;box-shadow:none;font:14px var(--kai);text-align:center}\n#pet.sleep #sprite{filter:saturate(.48)}\n#pet.pending #sprite .ling{filter:drop-shadow(0 0 7px gold)}\n#pet.pending:after{content:'待晋升';font:12px var(--kai);color:#fff4c2;background:#462656ed;border:1px solid #f6ce80;position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);white-space:nowrap;border-radius:8px;padding:1px 4px;pointer-events:none}\n:host(.calm) *{animation:none!important}\n#bubble{\n position:absolute;display:block;top:0;right:calc(100% + 14px);width:max-content;max-width:min(328px,calc(100vw - var(--pet) - 34px));min-width:140px;\n padding:12px 20px 14px;text-align:left;isolation:isolate;overflow-wrap:anywhere;\n border-radius:5px 19px 5px 19px;\n color:#fffaf6;\n background:linear-gradient(113deg,rgba(42,23,62,.66),rgba(54,30,82,.52) 64%,rgba(74,44,108,.36));\n -webkit-backdrop-filter:blur(7px) saturate(1.2);backdrop-filter:blur(7px) saturate(1.2);\n box-shadow:0 5px 18px #10061b38,inset 0 0 18px #c79aff16;\n animation:db-speak .32s ease-out both\n}\n#bubble::before{\n content:\"\";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;\n background:linear-gradient(126deg,#fff4be,#dfae7255 28%,#c68af529 46%,#d4acff80 63%,#ffdda3 90%,#e7a95d8a);\n -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);\n -webkit-mask-composite:xor;mask-composite:exclude\n}\n#bubble::after{\n content:\"\";position:absolute;top:var(--tip,50%);right:-4px;width:7px;height:7px;transform:translateY(-50%) rotate(45deg);\n background:linear-gradient(135deg,#fff9d3,#e1a555);box-shadow:0 0 0 2px #5c386b,0 0 0 3px #ffdf90aa,0 0 12px #ffbf77\n}\n#pet.left #bubble{right:auto;left:calc(100% + 14px);border-radius:19px 5px 19px 5px}\n#pet.left #bubble::after{right:auto;left:-4px}\n#bubble.over::after{display:none}\n.tag{display:flex;align-items:center;gap:8px;margin-bottom:5px;color:#ffe1a5;font:21px/1.1 STXingkai,var(--kai);letter-spacing:.15em;text-shadow:0 1px 3px #190c25,0 0 8px #47214b}\n.tag svg{width:26px;height:22px;transform:rotate(-17deg);filter:drop-shadow(0 0 4px #d295ffb8)}\n.tag::after{content:\"\";height:1px;flex:1;background:linear-gradient(90deg,#ebc692a6,#ebc6920d)}\n.tag i{order:2;display:block;width:10px;height:13px;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 61%,50% 100%,38% 61%,0 50%,38% 38%);background:#ffe3a7}\n#speech{\n display:block;max-height:30dvh;overflow:auto;white-space:pre-line;letter-spacing:.02em;line-height:1.65;\n font:18px/1.65 var(--kai);text-shadow:0 1px 3px #10081f,0 0 5px #1b092c,0 0 9px #11041a99;\n scrollbar-width:thin;scrollbar-color:#dbbb89 transparent\n}\n@keyframes db-speak{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}\n@media(max-width:730px),(pointer:coarse){\n #bubble{padding:10px 15px 11px}\n #speech{font-size:clamp(14px,4.08vw,17px)}\n .tag{font-size:18px;margin-bottom:4px;gap:6px}.tag svg{width:21px;height:18px}\n}\n@media(max-width:360px){#bubble{padding:10px 12px}#speech{letter-spacing:0}}\n@media(prefers-reduced-motion:reduce){#bubble{animation:none}}\n</style><div id=\"pet\">\n<button id=\"bubble\" aria-label=\"收起碎语\"><span class=\"tag\"><svg aria-hidden=\"true\" viewBox=\"0 0 44 36\" fill=\"none\">\n<defs><linearGradient id=\"db-wing\" x2=\".6\" y2=\"1\"><stop stop-color=\"#fff1f9\"/><stop offset=\".47\" stop-color=\"#e8baff\"/><stop offset=\"1\" stop-color=\"#8448df\"/></linearGradient></defs>\n<g stroke=\"#fff4d5\" stroke-linejoin=\"round\" stroke-width=\"1.2\">\n<path fill=\"url(#db-wing)\" d=\"M22 22C20 9 11 7 2 3C4 16 4 19 15 21C6 24 11 31 10 34Q21 32 22 22C23 32 34 34 34 34C33 31 38 24 29 21C40 19 40 16 42 3C33 7 24 9 22 22Z\"/>\n<path d=\"M22 21Q16 13 6 8M22 21Q28 13 38 8M14 29 22 21 30 29M16 7Q22 12 22 21Q22 12 28 7\"/></g>\n<path d=\"M22 10L24 18 30 21 24 23 22 30 20 23 14 21 20 18Z\" fill=\"#fff8e3\"/></svg>玄觞<i aria-hidden=\"true\"></i></span>\n<span id=\"speech\"></span></button>\n<button id=\"sprite\" aria-label=\"打开伴生帝兵\" aria-haspopup=\"dialog\"><i class=\"spark a\"></i><i class=\"spark b\"></i><i class=\"spark c\"></i></button>\n</div>\n<dialog id=\"layer\" aria-label=\"伴生帝兵\"></dialog>";
     doc.body.append(shell);
     const $=s=>shadow.querySelector(s),pet=$('#pet'),sprite=$('#sprite'),bubble=$('#bubble'),layer=$('#layer');
     const panel=el('div');panel.id='db-content';layer.append(panel);

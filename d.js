@@ -1,0 +1,3024 @@
+(async function setupDibing() {
+  const host = window.parent || window;
+  const doc = host.document;
+  const runtimeKey = '__banshengDibingDispose';
+  host[runtimeKey]?.();
+
+  const bookName = '伴生帝兵拓展';
+  const key = '伴生帝兵';
+  const fortuneDefaults = {
+    类型: '被动',
+    效果: '与宿主伴生的残缺帝兵，器身未合、尚待修补与唤醒，当前无法直接催动其威能。',
+    使用状态: '常驻',
+    压制状态: '正常',
+  };
+  const techniqueName = '帝玄归元诀';
+  const techniqueDefaults = {
+    类型: '天阶-无属性辅助',
+    境界: '入门',
+    熟练度: 0,
+    描述: '玄觞初醒时，帝兵断纹映出归元诀的首段，后三段仍缺。依首段静心调息，可令呼吸与经脉运转相合，使吐纳渐趋平稳。',
+  };
+  const techniqueChapters = [
+    { level: '入门', title: '归元引息', threshold: '初醒', unlock: '玄觞初醒时传下',
+      summary: '静心调息，辅助吐纳。',
+      effect: '静心调息，使呼吸与经脉运转相合，辅助吐纳。' },
+    { level: '小成', title: '玄罡护元', threshold: '金丹期', unlock: '玄觞晋入金丹期后显现',
+      summary: '护住一人，削弱一次冲击。',
+      effect: '主动凝出一道短时护幕，护住自己或近旁一人，削弱一次冲击；交锋中依《道渊》天道战斗审查与境界压制律裁定。' },
+    { level: '大成', title: '凝息成锋', threshold: '化神期', unlock: '玄觞晋入化神期后显现',
+      summary: '凝出一道短击，攻向单个目标。',
+      effect: '调动一小股自身灵息凝成短击，攻向单个目标。消耗与命中依当下交手情况与《道渊》天道战斗审查裁定。' },
+    { level: '圆满', title: '兵中藏法', threshold: '合体期', unlock: '玄觞晋入合体期后显现',
+      summary: '藏一式术法于帝兵，交由玄觞操控。',
+      effect: '玩家把一式已掌握且能施展的术法藏入帝兵，存入时结清消耗。帝兵一次藏一式，留存一日。玄觞可依战况引发或散去，目标、距离与效果按原术法与《道渊》天道战斗审查裁定。' },
+  ];
+  const initialRecord = { 器形: '', 器形描述: '', 状态: '残缺', 帝灵修为: '' };
+  const itemDefaults = {
+    等级: '极品仙器（帝兵）',
+    类型: '攻伐',
+    损耗度: 80,
+    状态: '不可用',
+    描述: '此兵与你伴生，如今器身残缺。你眼下尚无法催动它的威能。几道旧纹止于断处。',
+  };
+  const spiritRealms = ['', '炼气期', '筑基期', '金丹期', '元婴期', '化神期', '炼虚期', '合体期', '大乘期', '渡劫期', '真仙境', '金仙境', '玄仙境', '仙帝境'];
+  const mortalLastRealm = '渡劫期';
+  const lastRealm = spiritRealms.at(-1);
+  const realmAbilities = {
+    炼气期: '兵纹辨析 · 霜息灵觉',
+    筑基期: '辨材鉴器 · 霜气稳脉',
+    金丹期: '霜华护主 · 器识预警',
+    元婴期: '神识霜刺 · 兵影协防',
+    化神期: '霜纹小域 · 断纹溯源',
+    炼虚期: '虚空截锋 · 器魂镇压',
+    合体期: '玄霜实域 · 藏法御机',
+    大乘期: '帝纹镇界 · 咫尺挪移',
+    渡劫期: '一丝仙威 · 护道抗劫',
+    真仙境: '基础仙则 · 仙纹初醒',
+    金仙境: '霜丝断空 · 藏法升华',
+    玄仙境: '兵界覆压 · 易规破禁',
+    仙帝境: '帝道本源 · 帝兵归位',
+  };
+  const inXianWorld = (data) => String(data?.stat_data?.主角?.所在界 || '玄天界').includes('仙界');
+  function nextRealm(realm,data) {
+    const index = spiritRealms.indexOf(realm);
+    const cap = spiritRealms.indexOf(inXianWorld(data) ? lastRealm : mortalLastRealm);
+    return index > 0 && index < cap ? spiritRealms[index+1] : '';
+  }
+  const canAscendFrom = (realm,data) => Boolean(nextRealm(realm,data));
+  // 《道渊》对应破境丹；凡人九境（炼气至渡劫）两界皆可晋升，仙人四境（真仙至仙帝）仅在主角位于仙界时解锁。
+  const promotionPills = {
+    炼气期: '筑基丹', 筑基期: '凝金丹', 金丹期: '化婴丹', 元婴期: '相生神游丹',
+    化神期: '虚合破元丹', 炼虚期: '天罡合体丹', 合体期: '虚灵丹',
+    渡劫期: '渡劫仙丹', 真仙境: '蕴仙升极丹', 金仙境: '化界真金丹', 玄仙境: '玄道帝基丹',
+  };
+  const pillNames = new Set(Object.values(promotionPills));
+  const repairRanges = { 弥隙: [1, 3], 续纹: [4, 6], 铸身: [7, 10] };
+  const chapterThresholds = ['炼气期', '金丹期', '化神期', '合体期'];
+  const chapterNames = ['首段', '第二段', '第三段', '末段'];
+  const forms = {
+    剑: '一柄残缺的剑。',
+    刀: '一柄残缺的刀。',
+    枪: '一杆残缺的枪。',
+    戟: '一杆残缺的戟。',
+  };
+  const formTag = '[DibingForm]';
+  const storyTag = /\[DibingEvent\]([\s\S]*?)\[\/DibingEvent\]/;
+  const stateTag = /\[DibingState\]([\s\S]*?)\[\/DibingState\]/;
+  const promptId = 'bansheng-dibing-current-record';
+  const scaling = /(?:炼气|筑基|金丹|元婴|化神|炼虚|合体|大乘|渡劫|真仙|金仙|玄仙|仙帝|超脱)[初中后期境层大圆满一二三四五六七八九十\d\s]*(?:级别|层次|层级)?(?:的|之)?\s*(?:灵力|法力|仙元|战力|灵压|神识|威能|实力)/u;
+  const iconPaths = {
+  "mark": [
+    "0 0 48 54",
+    "<g fill=\"none\" stroke=\"currentColor\"><path d=\"M4 16 24 3l20 13v21L24 51 4 37Z\" opacity=\".68\"/><path d=\"M7 18 24 7l17 11v16L24 47 7 35Z\" opacity=\".29\"/><path d=\"M10 34 24 43l14-9M9 17l7 4M39 17l-7 4\" opacity=\".72\"/></g><path d=\"m24 9 3.3 17.7-3.3 4.8-3.3-4.8Z\" fill=\"currentColor\"/><path d=\"m12 21 7.4 3.2 4.6 10.2 4.6-10.2L36 21l-6.8 9L24 39l-5.2-9Z\" fill=\"currentColor\"/><path d=\"m21 36 3 3 3-3M24 40v3\" fill=\"none\" stroke=\"currentColor\"/>"
+  ],
+  "pulse": [
+    "0 0 24 24",
+    "<path d=\"M2.5 13h4l3.1-7.6 4.3 13.2 3.1-8 2 2.4h2.5\"/>"
+  ],
+  "plug": [
+    "0 0 24 24",
+    "<path d=\"m8 13-2 2a3.5 3.5 0 0 0 5 5l3-3m2-6 2-2a3.5 3.5 0 0 0-5-5l-3 3M8 10l6 6m-3-3 3-3\"/>"
+  ],
+  "up": [
+    "0 0 24 24",
+    "<path d=\"m5.5 15 6.5-6.5 6.5 6.5\"/>"
+  ],
+  "down": [
+    "0 0 24 24",
+    "<path d=\"m6 9 6 6 6-6\"/>"
+  ],
+  "right": [
+    "0 0 24 24",
+    "<path d=\"M3 12h17m-6-6 6 6-6 6\"/>"
+  ],
+  "cornerArrow": [
+    "0 0 24 24",
+    "<path d=\"M6 18 18 6M7 6h11v11\"/>"
+  ],
+  "book": [
+    "0 0 24 24",
+    "<path d=\"M3 5c3.4-1.3 6.7-.8 9 1.6 2.3-2.4 5.6-2.9 9-1.6v13.9c-3.6-1.1-6.3-.6-9 1.2-2.7-1.8-5.4-2.3-9-1.2Z\"/><path d=\"M12 7v13M6 9l3 .5m6 0 3-.5\"/>"
+  ],
+  "journal": [
+    "0 0 24 24",
+    "<path d=\"M5 20h15M6 17l1.2-4.7L17.5 3l3.3 3.4L10.4 16ZM14.7 5.7l3.3 3.4\"/>"
+  ],
+  "sun": [
+    "0 0 24 24",
+    "<circle cx=\"12\" cy=\"12\" r=\"4.1\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/>"
+  ],
+  "flower": [
+    "0 0 24 24",
+    "<path d=\"M12 18c-3-3-4.5-6.7 0-12 4.5 5.3 3 9 0 12Zm0 0C6.1 18 3.2 14.1 3 9c5.3.4 8.3 3.8 9 9Zm0 0c5.9 0 8.8-3.9 9-9-5.3.4-8.3 3.8-9 9Z\"/><path d=\"M6 20h12\"/>"
+  ],
+  "ascend": [
+    "0 0 36 28",
+    "<path d=\"m18 2 4 6-4 5-4-5Z\" fill=\"currentColor\" fill-opacity=\".17\"/><path d=\"m2 10 7 2 9 9 9-9 7-2M7 6l5 2 6 7 6-7 5-2M7 18l4 1 7 6 7-6 4-1\"/>"
+  ],
+  "eye": [
+    "0 0 24 24",
+    "<path d=\"M2 12s4.5-6.5 10-6.5S22 12 22 12s-4.5 6.5-10 6.5S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\"/>"
+  ],
+  "gear": [
+    "0 0 24 24",
+    "<path d=\"M9.7 3.5 10.3 2h3.4l.6 1.5.4 1.1 1.8 1 2.6-.4 1.7 2.9-1.6 2.1v3.5l1.6 2.2-1.7 2.9-2.6-.4-1.8 1-.4 1.1-.6 1.5h-3.4l-.6-1.5-.4-1.1-1.8-1-2.6.4-1.7-2.9 1.6-2.2v-3.5L3.2 8.1l1.7-2.9 2.6.4 1.8-1Z\"/><circle cx=\"12\" cy=\"12\" r=\"3.4\"/>"
+  ]
+};
+  const assetRoot = 'https://cdn.jsdelivr.net/gh/blossnine-png/-@db-art-1.4.0/';
+  const assetFallback = 'https://raw.githubusercontent.com/blossnine-png/-/db-art-1.4.0/';
+  const imageNames = ['sword','dao','spear','halberd','mist','silk','filigree','moonlake','portrait'];
+  const artwork = Object.fromEntries(imageNames.map(name => [name, assetRoot + name + '.webp']));
+  const portrait = artwork.portrait;
+  const css = `
+:host{
+  --night:#180f23; --ink:#251a32; --line:#8c7057; --gold:#eccb8e;
+  --paper:#f3e6ce; --soft:#d5c8dc; --amethyst:#d8b6ff; --lilac:#e1afee;
+  --serif:"Noto Serif SC","SimSun",serif; --sans:"Microsoft YaHei","Noto Sans SC",sans-serif;
+  --brush:"STXingkai","KaiTi",var(--serif); --nums:"Bahnschrift","Consolas",sans-serif;
+  --scene:var(--db-sword,none);
+  --moonlake:var(--db-moonlake,none);
+}
+*{box-sizing:border-box}
+button, input{font:inherit; color:inherit; border:0; outline:0; background:transparent}
+h1, h2, h3, p{margin:0}
+button{padding:0}
+i, em{font-style:normal}
+svg{display:block}
+.icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.55}
+.frame{position:relative; margin:auto; max-width:1600px; border:1px solid #98784e; box-shadow:0 12px 30px #0a041299,0 0 0 4px #170f1f,0 0 0 5px #4c394e; background:linear-gradient(140deg,#32223e,#1b1427 60%,#2b1a34)}
+.corners{position:absolute;inset:-1px;pointer-events:none;z-index:5}
+.corners i{position:absolute;width:30px;height:30px;border-top:2px solid #eac285;border-left:2px solid #eac285;left:0;top:0}
+.corners i::after{content:"";position:absolute;left:4px;top:4px;width:8px;height:8px;border-top:1px solid #c99c68;border-left:1px solid #c99c68}
+.corners i:nth-child(2){left:auto;right:0;transform:rotate(90deg)}
+.corners i:nth-child(3){left:auto;top:auto;right:0;bottom:0;transform:rotate(180deg)}
+.corners i:nth-child(4){top:auto;bottom:0;transform:rotate(270deg)}
+.head{position:relative;display:grid;grid-template-columns:minmax(max-content,1fr) auto auto minmax(max-content,.67fr);grid-template-areas:"brand changes nav tools";align-items:center;gap:28px;height:83px;padding:0 25px;border-bottom:1px solid #735a62;background:linear-gradient(100deg,#35213f,#22182d 44%,#302039)}
+.head:after{content:"";position:absolute;height:1px;bottom:-3px;left:0;right:0;background:linear-gradient(90deg,transparent,#dbb78052,transparent)}
+.brand{grid-area:brand;display:flex;align-items:center;gap:14px;white-space:nowrap}
+.brand-mark{width:47px;height:53px;color:#f1ce91;flex:none}
+.brand h1{text-shadow:0 1px 4px #24162d;font-family:var(--serif);font-size:29px;font-weight:650;letter-spacing:3px;color:#f5e4c2;line-height:1}
+.changes{grid-area:changes;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #b58ace96;background:#573967a1;color:#e7cfff;border-radius:3px;padding:7px 10px;white-space:nowrap;font-size:13px}
+.changes .icon{width:16px;height:16px;color:#e3beff}
+.changes strong{border-left:1px solid #c796d77d;padding-left:8px;font:600 14px var(--nums);color:#f0dcff}
+.changes strong small{margin-left:3px;font:450 11px var(--sans);color:#dec7fa}
+.main-nav{grid-area:nav;display:flex;align-items:stretch;height:100%;gap:18px}
+.nav-item{position:relative;font:520 17px var(--serif);letter-spacing:2px;padding:0 8px;white-space:nowrap;color:#d7cadf;display:grid;place-items:center}
+.nav-item.active{color:#ffde9e}
+.nav-item.active:before{content:"";position:absolute;inset:0 -3px;background:linear-gradient(0deg,#d9af7126,transparent 67%)}
+.nav-item.active:after{content:"";position:absolute;height:2px;bottom:0;left:3px;right:3px;background:linear-gradient(90deg,transparent,#e0b673 25% 75%,transparent)}
+.nav-item.active i{position:absolute;bottom:-2px;left:calc(50% - 3px);width:6px;height:6px;transform:rotate(45deg);border:1px solid #fce1a8;background:#ddb57b;z-index:1}
+.tools{grid-area:tools;display:flex;align-items:center;justify-content:flex-end;gap:12px}
+.api-launch{display:flex;align-items:center;gap:8px;color:#e4d7df;font-size:13px;white-space:nowrap}
+.api-launch .icon{color:var(--gold);width:16px;height:16px}
+.fold{margin-left:2px;border-left:1px solid #a58b9c55;padding-left:13px;color:#e6c491;display:grid;place-items:center;height:24px}
+.fold .icon{width:16px;height:16px;stroke-width:2}
+.board{padding:17px;display:grid;grid-template-columns:minmax(0,2.53fr) minmax(290px,1fr);gap:14px;grid-template-areas:"hero spirit" "lower spirit";grid-template-rows:auto auto}
+.hero{grid-area:hero;position:relative;isolation:isolate;overflow:hidden;border:1px solid #ab8a5b;aspect-ratio:2.12;background:#20142c}
+.hero-art, .hero-shade, .portrait img, .portrait:after{position:absolute}
+.hero-art{inset:0;background-image:var(--scene);background-position:50% 50%;background-size:cover}
+.hero-shade{inset:0;background:linear-gradient(90deg,#110a1cb5 0%,#150c2157 29%,transparent 55%),linear-gradient(0deg,#1b1023b5,transparent 24%)}
+.hero-line{position:absolute;inset:7px;border:1px solid #e9c88842;pointer-events:none}
+.hero-line:before, .hero-line:after{content:"";position:absolute;height:3px;width:3px;background:#eed19b;transform:rotate(45deg);top:-2px;left:-2px}
+.hero-line:after{left:auto;top:auto;bottom:-2px;right:-2px}
+.weapon-type{position:absolute;top:34px;left:34px;display:flex;align-items:center;gap:11px;color:#e9d6b8;font:500 15px var(--serif);letter-spacing:2px}
+.weapon-type:before{content:"";width:29px;height:1px;background:linear-gradient(90deg,#b38952,#f9d994)}
+.hero-copy{position:absolute;left:33px;top:42%;transform:translateY(-24%)}
+.title-line{display:flex;align-items:center;gap:13px}
+.weapon-title{font:400 clamp(54px,5.1vw,85px)/1.08 var(--brush);letter-spacing:0;color:#fdeccd;text-shadow:0 3px 12px #120923,0 0 30px #24142a}
+.seal{color:#ffebbd;font:500 13px/1.13 var(--serif);letter-spacing:1px;padding:4px 2px 3px 3px;writing-mode:vertical-rl;border:1px solid #d2ad79;border-radius:2px;outline:1px solid #9c775c;outline-offset:1px;background:#58334d;box-shadow:inset 0 0 0 2px #794f67}
+.weapon-note{margin:16px 0 0 3px;color:#e4d6e7;font:400 15px/1.9 var(--serif);letter-spacing:1px;text-shadow:0 1px 6px #1a0f23}
+.hero-act{position:absolute;left:36px;bottom:34px;display:flex;align-items:center;gap:13px;padding:10px 16px;background:linear-gradient(108deg,#f7dea9,#d6ab6d);color:#352238;box-shadow:inset 0 0 0 1px #fadd9f,inset 0 0 0 3px #946a4977;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);font:650 15px var(--serif);letter-spacing:1px}
+.hero-act .icon{width:16px;height:16px}
+.lower{grid-area:lower;min-width:0;display:grid;grid-template-columns:1.13fr 1fr;gap:14px}
+.book, .journal{min-width:0;position:relative;overflow:hidden;padding:19px 22px 18px;min-height:153px}
+.section-label{font:550 13px var(--sans);letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.section-label .icon{width:16px;height:16px}
+.book{background:radial-gradient(ellipse at 76% 0%,#7959866b,transparent 62%),repeating-linear-gradient(165deg,#e3bca410 0 1px,transparent 1px 5px),repeating-linear-gradient(18deg,#c9a9d60b 0 1px,transparent 1px 4px),linear-gradient(103deg,#442959,#563769 57%,#392642);color:#f9dea5;border:1px solid #b7956b;box-shadow:inset 0 0 0 4px #4f375a88,inset 0 0 0 5px #b7957280}
+.book:before{content:"";position:absolute;left:9px;top:0;bottom:0;width:2px;background:#e6c28f5c}
+.book .section-label{color:#e4d3e7}
+.book h3{text-shadow:0 1px 5px #281630;position:relative;font:650 28px var(--serif);letter-spacing:2px;margin:10px 0 12px}
+.book-line{display:flex;align-items:center;gap:11px;font-size:13px;color:#eadddf;z-index:1;position:relative}
+.step{display:inline-flex;align-items:center;justify-content:center;border:1px solid #bb967b;padding:1px 7px;color:#f7dda9;font:600 12px/1.55 var(--serif)}
+.section-open{position:absolute;right:17px;top:17px;opacity:.85}
+.section-open .icon{width:16px;height:16px}
+.journal{background:linear-gradient(110deg,#34243f,#251a2f);border:1px solid #796373}
+.journal .section-label{color:#e7c994}
+.journal-row{margin-top:12px;padding-left:12px;position:relative;font:400 15px var(--serif);letter-spacing:.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#e7dce9}
+.journal-row:before{content:"";position:absolute;left:0;top:45%;height:4px;width:4px;transform:rotate(45deg);background:#d0a66f}
+.journal-row+.journal-row{margin-top:10px}
+.journal-row small{font:400 11px var(--sans);color:#c5b3cb;white-space:nowrap}
+.journal .section-open{color:#d1af85}
+.spirit{grid-area:spirit;min-width:0;display:flex;flex-direction:column;border:1px solid #ac8f69;background:linear-gradient(135deg,#34243e,#2b1d34 55%,#2e2037);position:relative}
+.portrait{position:relative;flex:1;min-height:210px;overflow:hidden;background:#332639}
+.portrait img{height:auto;width:123%;max-width:none;left:-19%;top:-13%}
+.portrait:after{content:"";inset:0;background:linear-gradient(0deg,#2c1e36 1%,#291b34b3 12%,transparent 45%),linear-gradient(90deg,#2a1c393b,transparent 60%)}
+.awake{position:absolute;right:15px;top:15px;z-index:1;border:1px solid #d6bdd98c;border-radius:2px;padding:4px 8px;background:#30203ac9;color:#f4e6ee;display:flex;align-items:center;gap:6px;font-size:11px;letter-spacing:1px}
+.small-gem{width:5px;height:5px;transform:rotate(45deg);background:#e4c6fd;box-shadow:0 0 6px #c096e2}
+.spirit-title{position:absolute;z-index:1;bottom:4px;left:24px;display:flex;gap:12px;align-items:center}
+.spirit-title .identity{writing-mode:vertical-rl;letter-spacing:2px;font:500 13px var(--serif);color:#f5e1bf;border-left:1px solid #cca26f;padding-left:5px}
+.spirit-title h2{color:#fff0dc;font:400 53px/1.12 var(--brush);text-shadow:0 2px 8px #201327}
+.spirit-stats{padding:17px 22px 23px;background:linear-gradient(#2c1e36,#261a2d)}
+.cult{padding:15px 13px 15px;background:radial-gradient(ellipse at 100% 30%,#9770465c,transparent 64%),linear-gradient(112deg,#38293d,#45333f);border:1px solid #b18b56;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:15px}
+.cult:before, .cult:after{position:absolute;content:"";width:6px;height:6px;border-top:1px solid #f8d899;border-left:1px solid #f8d899;top:2px;left:2px}
+.cult:after{top:auto;left:auto;bottom:2px;right:2px;transform:rotate(180deg)}
+.measure{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#f2d9aa}
+.measure-label{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.measure-label .icon{width:15px;height:15px}
+.num{font:500 17px var(--nums);white-space:nowrap}
+.num i{color:#d2c3cd;font:400 12px var(--nums)}
+.track{position:relative;height:4px;margin-top:10px;background:#8c738655}
+.track > span{position:absolute;inset:0;background:linear-gradient(90deg,#a57846,#e5b56a 60%,#ffe6ae);box-shadow:0 0 7px #f7be6f57}
+.track > span:after{content:"";position:absolute;right:0;top:-1px;width:6px;height:6px;transform:rotate(45deg);background:#ffeecc;box-shadow:0 0 7px #edc986}
+.realm{margin-top:11px;display:flex;align-items:center;gap:7px;font:520 14px var(--serif);color:#efdce6;letter-spacing:1px}
+.realm .icon{width:15px;height:15px;color:#c6acb0}
+.ability-note{margin-top:6px;font:400 12px/1.45 var(--sans);color:#d7c1da;letter-spacing:.4px}
+.ascend{display:grid;place-items:center;align-content:center;gap:5px;border-left:1px solid #bb96655e;padding:1px 0 1px 12px;color:#ffdfa0;font:650 15px var(--serif);white-space:nowrap}
+.ascend .icon{width:30px;height:25px;stroke-width:1.2}
+.ascend .icon{filter:drop-shadow(0 0 5px #e6b66855)}
+.affinity{padding:17px 1px 0}
+.affinity .measure{color:#eccfee}
+.affinity .num{font-size:15px}
+.affinity .track{height:3px;background:#9e80a64f}
+.affinity .track > span{width:42%;background:linear-gradient(90deg,#9568ac,#e2abe8);box-shadow:none}
+.affinity .track > span:after{height:5px;width:5px;top:-1px;background:#f8d7f7;box-shadow:0 0 5px #d1a0db}
+.detail-box{position:relative;background:linear-gradient(130deg,#412d52,#2a1e36 75%);border:1px solid #a28568;box-shadow:0 10px 25px #09031166,inset 0 0 0 4px #35253f,inset 0 0 0 5px #a8869a69;padding:22px 24px 24px}
+.detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #a88a9f69;padding-bottom:13px;margin-bottom:16px}
+.detail-head h2{font:600 25px var(--serif);letter-spacing:1.5px;display:flex;align-items:center;gap:9px}
+.detail-head h2 .icon{width:22px;height:22px}
+.detail-head .hint{font:450 12px var(--sans);white-space:nowrap;color:#d7c4de}
+.detail-change .detail-head h2{color:#e9caff}
+.diff{border-bottom:1px solid #ae899c56;padding:0 0 15px;margin:0 0 16px}
+.diff:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+.diff-cap{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#f0dff0}
+.delta{font:550 15px var(--nums);color:#e3bbfb}
+.diff-nums{margin:9px 0;display:flex;gap:12px;align-items:center;font:500 23px var(--nums);color:#f7e4c9}
+.diff-nums .before{color:#c5afcf}
+.diff-nums .icon{color:#c5aec8;width:17px}
+.diff .track{margin-top:0;height:3px}
+.diff .track.gold > span{width:100%}
+.diff .track.violet > span{width:42%;background:linear-gradient(90deg,#9666ac,#e2abe8)}
+.diff .track.violet > span:after{background:#f7d7f7;box-shadow:0 0 4px #d2a2d6}
+.detail-api .hint{display:inline-flex;align-items:center;gap:6px;border:1px solid #b1947980;padding:3px 7px;color:#edd6b6}
+.detail-api .hint:before{content:"";height:5px;width:5px;background:#e2bb80;border-radius:50%}
+.field{display:block;margin-top:13px;color:#e8dbe9;font-size:13px}
+.preview-input{margin-top:6px;display:flex;align-items:center;justify-content:space-between;border:1px solid #b497bb63;background:#24182f;min-height:35px;padding:8px 11px;font:400 13px var(--sans);color:#ccb9d5}
+.preview-input.mono{font:400 14px var(--nums);letter-spacing:.5px}
+.preview-input .icon{width:15px;height:15px;color:#d0bdd5}
+.detail-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:21px}
+.secondary, .primary{display:flex;gap:6px;align-items:center;padding:8px 15px;border:1px solid #b49a84;line-height:1.2;font:500 13px var(--sans)}
+.primary{background:#e4c189;color:#37243b;border-color:#f4d69f}
+.secondary{color:#f0dfd2}
+.secondary .icon{width:14px;height:14px}
+@container dibing (min-width:1520px){
+.portrait img{top:-19%}
+}
+@container dibing (max-width:1100px){
+.head{gap:13px;padding:0 19px;height:72px;grid-template-columns:minmax(max-content,1fr) auto auto minmax(max-content,.55fr)}
+.main-nav{gap:8px}
+.brand h1{font-size:24px}
+.brand{gap:9px}
+.brand-mark{width:40px}
+.nav-item{font-size:15px}
+.board{padding:13px;gap:12px;grid-template-columns:minmax(0,2fr) minmax(250px,1fr)}
+.lower{gap:10px}
+.hero{aspect-ratio:1.68}
+.book, .journal{padding:15px;min-height:137px}
+.book h3{font-size:23px}
+.journal-row{font-size:13px}
+.spirit-stats{padding:12px 13px 18px}
+.cult{column-gap:8px;padding:12px 10px}
+.weapon-type, .hero-copy{left:25px}
+.hero-act{left:27px;bottom:26px}
+.weapon-title{font-size:54px}
+.weapon-note{font-size:14px}
+}
+@container dibing (max-width:800px){
+.head{grid-template-columns:1fr auto;grid-template-areas:"brand tools" "changes nav";grid-template-rows:52px 40px;height:auto;gap:0 8px;padding:0 14px}
+.brand{gap:7px}
+.brand h1{font-size:23px;letter-spacing:2px}
+.brand-mark{width:32px;height:39px}
+.tools{gap:9px}
+.fold{padding-left:10px}
+.changes{justify-self:start;padding:4px 8px;font-size:12px;gap:5px}
+.main-nav{justify-self:end;gap:12px}
+.nav-item{font-size:15px;padding:0 4px}
+.hero{aspect-ratio:1.6}
+.weapon-title{font-size:45px}
+.weapon-note{font-size:12px}
+.weapon-type{top:22px;font-size:13px}
+.board{grid-template-columns:minmax(0,1.65fr) minmax(208px,1fr);gap:10px;padding:10px}
+.lower{grid-template-columns:1fr}
+.journal{display:none}
+.book{min-height:112px}
+.cult{column-gap:6px}
+.ascend{font-size:13px;padding-left:7px}
+.realm{font-size:13px;gap:4px}
+.spirit-title h2{font-size:45px}
+}
+@container dibing (max-width:640px){
+.frame{box-shadow:0 0 0 2px #21152b,0 0 0 3px #564453}
+.corners i{width:17px;height:17px}
+.head{grid-template-columns:auto 1fr;grid-template-rows:53px 39px;gap:0;padding:0 11px}
+.main-nav{gap:6px}
+.nav-item{font-size:14px;letter-spacing:1px;padding:0 5px}
+.api-launch{font-size:12px;gap:5px}
+.api-launch .icon{width:14px;height:14px}
+.tools{gap:7px}
+.board{display:flex;flex-direction:column;padding:8px;gap:9px}
+.hero{order:0;aspect-ratio:auto;height:clamp(222px,63vw,305px)}
+.hero-art{inset:0 0 24px;background-size:cover;background-position:68% 37%}
+.hero-shade{background:linear-gradient(0deg,#271a30 1%,#21152bf2 13%,#1e142777 33%,transparent 59%),linear-gradient(90deg,#1b122355,transparent 45%)}
+.weapon-type{left:15px;top:13px;gap:7px;font-size:11px}
+.weapon-type:before{width:16px}
+.hero-copy{left:16px;top:auto;bottom:14px;transform:none}
+.title-line{gap:9px}
+.weapon-title{font-size:42px;line-height:1}
+.seal{font-size:10px;padding:2px 1px}
+.weapon-note{margin:7px 0 0;font-size:11.5px;line-height:1.6;letter-spacing:.25px}
+.hero-act{left:auto;right:15px;bottom:16px;font-size:12px;gap:5px;padding:7px 9px}
+.hero-act .icon{width:13px;height:13px}
+.spirit{order:1}
+.portrait{min-height:0;flex:none;height:clamp(119px,33vw,175px)}
+.portrait img{width:114%;left:-13%;top:50%;transform:translateY(-27%)}
+.portrait:after{background:linear-gradient(90deg,#24182fed 1%,#291b3475 20%,transparent 47%),linear-gradient(0deg,#2c1e36 0%,#2f203870 20%,transparent 52%)}
+.spirit-title{left:15px;bottom:5px;gap:8px}
+.spirit-title .identity{font-size:10px}
+.spirit-title h2{font-size:40px}
+.awake{right:11px;top:10px;font-size:10px;padding:3px 6px}
+.spirit-stats{padding:7px 12px 14px}
+.cult{padding:9px 12px;column-gap:13px}
+.measure-label{font-size:12px}
+.num{font-size:15px}
+.num i{font-size:11px}
+.realm{margin-top:6px;font-size:12px;gap:7px}
+.track{margin-top:7px}
+.ascend{padding:0 2px 0 13px;font-size:14px;gap:3px}
+.ascend .icon{width:24px;height:20px}
+.affinity{padding:10px 2px 0}
+.affinity .num{font-size:13px}
+.affinity .track{height:3px}
+.lower{order:2;display:grid;grid-template-columns:1fr;gap:9px}
+.book, .journal{padding:13px 17px;min-height:0}
+.book h3{font-size:24px;margin:5px 0 8px}
+.book .section-label, .journal .section-label{font-size:11px}
+.journal{display:block}
+.journal-row{font-size:13px;margin-top:9px}
+.journal-row+.journal-row{margin-top:6px}
+.section-open{right:13px;top:12px}
+.section-open .icon{width:14px;height:14px}
+}
+@container dibing (max-width:365px){
+.head{padding:0 9px}
+.brand h1{font-size:21px}
+.main-nav{gap:3px}
+.nav-item{font-size:13px;padding:0 3px}
+.changes{font-size:11px;padding:3px 5px;gap:4px}
+.changes strong{font-size:12px;padding-left:5px}
+.weapon-title{font-size:37px}
+.weapon-note{font-size:10.5px}
+.hero-act{right:12px;font-size:11px}
+.book h3{font-size:22px}
+.hero{height:218px}
+}
+:host{
+ --filigree:var(--db-filigree,none);
+ --silk:var(--db-silk,none);
+}
+.applique{
+ position:absolute;display:block;aspect-ratio:1;pointer-events:none;user-select:none;
+ background-image:var(--filigree);background-repeat:no-repeat;background-size:300% 100%;
+}
+.ruyi{background-position:0% 50%}
+.treasure-flower{background-position:50% 50%}
+.moon-butterfly{background-position:100% 50%}
+.head{
+ background:linear-gradient(105deg,#21132bc0,#35203e94 24%,#251a2ed9 45%,#251a2ee6 64%,#39244091 97%),var(--silk) center 52% / 202px 202px repeat;
+}
+.head:after{bottom:-2px;background:linear-gradient(90deg,#74554077,#e5c284ba 25%,#ba92743b 52%,#d4b183ac 87%,#69543d66)}
+.head .brand:after{
+ content:"";height:7px;max-width:126px;flex:1 1 0%;margin-left:8px;opacity:.68;
+ background:linear-gradient(90deg,#e0b87b,transparent 97%) left center / 100% 1px no-repeat,
+  linear-gradient(45deg,transparent 28%,#ebc790 29% 66%,transparent 67%) left center / 5px 5px no-repeat;
+}
+.head .changes{box-shadow:inset 0 0 6px #ae7abd21,0 1px 5px #16091b66}
+.hero-line{border-color:#d7b67b82;box-shadow:inset 0 0 0 1px #261a241f}
+.hero .ruyi{width:clamp(90px,9.9vw,153px);filter:saturate(.82) brightness(.94) drop-shadow(0 1px 1px #140a15b0)}
+.hero .ruyi.nw{left:-4px;top:-4px}
+.hero .ruyi.se{right:-4px;bottom:-4px;transform:rotate(180deg)}
+.hero .ruyi.ne, .hero .ruyi.sw{width:clamp(49px,5.6vw,85px);opacity:.90}
+.hero .ruyi.ne{right:0;top:0;transform:scaleX(-1)}
+.hero .ruyi.sw{left:0;bottom:0;transform:scaleY(-1)}
+.book{
+ isolation:isolate;
+ background:linear-gradient(103deg,#2f1d3ce0 2%,#361d49aa 32%,#40284d38 68%,#2a172e70 100%),
+  var(--silk) 58% 52% / 185px 185px repeat;
+ box-shadow:inset 0 0 0 3px #322132,inset 0 0 0 4px #d5b27a9c,inset 0 0 14px #21141f75;
+}
+.book:before{
+ left:7px;top:4px;bottom:4px;width:5px;
+ border-left:1px solid #dbb17c94;border-right:1px solid #d6ae786b;
+ background:repeating-linear-gradient(38deg,#c6975d24 0 1px,#472a4bdb 1px 4px);
+}
+.book .treasure-flower{
+ width:clamp(104px,9.2vw,143px);right:38px;top:50%;transform:translateY(-50%);
+ filter:saturate(.80) brightness(.96) drop-shadow(0 2px 2px #1b0d1bbf);
+}
+.book .section-label, .book h3, .book-line, .section-open{position:relative;z-index:1}
+.section-open{position:absolute}
+.book h3{color:#ffe0a5;text-shadow:0 1px 1px #30142a,0 0 9px #321730}
+.journal{
+ background:linear-gradient(106deg,#33223ff5 4%,#2b1c35e0 43%,#271c32b8 84%,#33223ec4),var(--silk) right 30% / 190px 190px repeat;
+}
+.portrait .moon-butterfly{
+ width:clamp(44px,4.7vw,72px);right:16px;bottom:7px;z-index:1;opacity:.97;
+ filter:saturate(.82) brightness(.95) drop-shadow(0 1px 2px #1d1128b8);
+}
+.name-thread{
+ position:absolute;z-index:1;pointer-events:none;bottom:20px;left:156px;right:clamp(66px,5.7vw,88px);height:1px;
+ background:linear-gradient(90deg,#cda86a19,#e4c493bd 24%,#e3bc86c9 88%,#c8a67533);
+}
+.name-thread:before, .name-thread:after{
+ content:"";position:absolute;width:4px;height:4px;top:-1.5px;transform:rotate(45deg);background:#ddba81;
+}
+.name-thread:before{left:8%}
+.name-thread:after{right:8%}
+.spirit-title{bottom:7px}
+.cult{
+ background:radial-gradient(ellipse at 97% 23%,#bd86403c,transparent 64%),linear-gradient(103deg,#33253cf2 5%,#38283bdc 68%,#433239a3),var(--silk) right 42% / 145px 145px repeat;
+}
+.detail-box{isolation:isolate}
+.detail-box:before{
+ content:"";position:absolute;pointer-events:none;z-index:-1;inset:5px;
+ background:var(--silk) 69% 20% / 183px 183px repeat;opacity:.40;
+ mask-image:linear-gradient(179deg,#000,transparent 24%,transparent 84%,#0005);
+}
+.detail-box>.ruyi{width:49px;filter:saturate(.77) brightness(.9);z-index:0}
+.detail-box>.ruyi.nw{left:0;top:0}
+.detail-box>.ruyi.se{right:0;bottom:0;transform:rotate(180deg)}
+.detail-head{position:relative}
+@container dibing (max-width:1100px){
+.book .treasure-flower{width:clamp(70px,8.1vw,93px);right:23px}
+.name-thread{left:145px;right:66px}
+}
+@container dibing (max-width:800px){
+.head .brand:after{display:none}
+.head{background-size:auto,155px 155px}
+.book .treasure-flower{width:89px;right:31px}
+.name-thread{left:128px;right:60px;bottom:16px}
+.portrait .moon-butterfly{right:12px;bottom:5px}
+}
+@container dibing (max-width:700px){
+.detail-box{padding:17px 16px 18px}
+.detail-box>.ruyi{width:32px}
+}
+@container dibing (max-width:640px){
+.hero .ruyi{width:clamp(60px,16vw,82px)}
+.hero .ruyi.ne, .hero .ruyi.sw{width:clamp(36px,9.6vw,53px)}
+.hero .ruyi.nw{left:0;top:0}
+.hero .ruyi.se{right:0;bottom:0}
+.hero-line{inset:5px}
+.weapon-type{left:23px;top:15px}
+.book{background-size:auto,142px 142px}
+.book .treasure-flower{width:clamp(78px,22vw,100px);right:29px}
+.journal{background-size:auto,148px 148px}
+.portrait .moon-butterfly{width:43px;right:9px;bottom:4px}
+.name-thread{left:113px;right:58px;bottom:10px}
+.spirit-title{bottom:4px}
+.cult{background-size:auto,auto,110px 110px}
+}
+@container dibing (max-width:365px){
+.book .treasure-flower{width:73px;right:24px}
+.name-thread{left:108px;right:55px}
+}
+:is(.hero,.work-panel)[data-art="dao"] .hero-art{background-image:var(--db-dao,none)}
+:is(.hero,.work-panel)[data-art="spear"] .hero-art{background-image:var(--db-spear,none)}
+:is(.hero,.work-panel)[data-art="halberd"] .hero-art{background-image:var(--db-halberd,none)}
+:is(.hero,.work-panel)[data-art="mist"] .hero-art{background-image:var(--db-mist,none)}
+:host{display:block;width:100%;min-width:0;max-width:100%;container:dibing / inline-size;letter-spacing:normal;text-align:left;color:var(--paper);font:14px/1.55 var(--sans);color-scheme:dark}
+:host([data-dibing-dialogs]){display:contents;container:none}
+*,*:before,*:after{box-sizing:border-box}
+[hidden]{display:none !important}
+button{cursor:pointer}button:disabled{cursor:default;opacity:.52}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid #ebcd93;outline-offset:2px}
+button:focus:not(:focus-visible){outline:0}
+.frame{width:100%;margin:6px 0;min-width:0;box-shadow:inset 0 0 0 2px #493347}
+.head{height:66px;padding-inline:18px;gap:16px}.brand h1{margin:0}.brand-mark{width:37px;height:44px}
+.board{line-height:1.5;gap:12px;padding:13px;align-items:stretch}
+.armory-panes{grid-area:hero;position:relative;min-width:0;min-height:310px;aspect-ratio:2.12}
+.armory-panes>section {position:absolute;inset:0;width:100%;height:100%;min-width:0}
+.hero{aspect-ratio:auto;min-height:0}.weapon-type{left:28px;top:25px;max-width:83%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.weapon-interior{position:absolute;inset:19% 7% 7% 3.6%;display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(12px,2.2cqw,30px);pointer-events:none}
+.weapon-interior>*{pointer-events:auto;align-self:flex-start;margin:0;min-width:0;max-width:100%}
+.hero-copy{position:static;transform:none;min-height:0}
+.weapon-title{font-size:clamp(38px,5.3cqw,76px);line-height:1.13;max-width:100%;overflow-wrap:anywhere;max-height:2.26em;overflow:auto;scrollbar-width:thin}
+.title-line{max-width:100%;gap:9px}.seal{flex-shrink:0;max-height:7em}.long-seal{writing-mode:horizontal-tb;max-width:9em;line-height:1.35;overflow-wrap:anywhere}
+.weapon-note{max-width:min(36em,71%);font-size:clamp(12px,1.35cqw,16px);line-height:1.55;max-height:5em;overflow:auto;scrollbar-width:thin;text-shadow:0 1px 6px #100815,0 0 8px #100815;margin:8px 0 0}
+.form-area{display:grid;gap:5px}.actions,.form-area form,.reader form{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.actions button,.form-area form button,.reader form button,.manual-result button,.promotion footer button,.detail-actions button,.detail-head>button{padding:5px 10px;border:1px solid #a1806499;border-radius:2px;min-height:28px;color:#f6e3c1;background:#312039ed;font-size:13px}
+.actions button:hover:enabled,.detail-actions button:hover:enabled,.form-area button:hover:enabled,.reader button:hover:enabled{border-color:#efcc90;background:#563a59}
+.actions .primary,.promotion footer .primary,.detail-actions .primary{background:linear-gradient(108deg,#f8dfaa,#d4ad74);color:#352238;border-color:#efcf98}
+.hero-actions .primary{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;clip-path:polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px)}
+.form-area input,.reader form input{padding:4px 7px;min-width:0;width:min(155px,100%);background:#201629;border:1px solid #a38366}
+.form-area>.status:empty{display:none}.status,.feedback{font-size:12px;color:#dfc9e9;overflow-wrap:anywhere}
+.book,.journal{text-align:start;cursor:pointer;display:block}
+.book-title{display:block;position:relative;z-index:1;max-width:62%;margin:10px 0 12px;font:650 clamp(18px,2.35cqw,30px) var(--serif);letter-spacing:1px;color:#ffe0a5}
+.journal-row>span,.journal-row small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.journal-row>span{flex-shrink:0;max-width:54%}.journal-row small{max-width:54%}
+.section-open{pointer-events:none}
+.portrait-thumb{position:absolute;inset:0;display:block;width:100%;height:100%;padding:0}
+.portrait:after,.portrait .spirit-title,.portrait .awake,.portrait .name-thread,.moon-butterfly{pointer-events:none}
+.portrait-dialog{width:min(92vw,calc(92dvh * 2 / 3),1024px);max-width:96vw;max-height:96dvh;padding:0;margin:auto;border:1px solid #c1a076;background:#211725}
+.portrait-full{display:block;width:100%;padding:0}
+.portrait .portrait-full img{position:static;display:block;width:100%;height:auto;aspect-ratio:2/3;max-width:100%;object-fit:contain;transform:none}
+dialog::backdrop{background:#100b18d6}
+.cult.solo{grid-template-columns:1fr}.spirit-stats{padding-bottom:16px}
+.track>span[style*="width: 0%"]:after{display:none}
+.armory-promotion{min-width:0}
+.frame[data-folded="false"] .armory-promotion>.cultivation-pending{display:none}
+.frame[data-folded="true"] .armory-promotion,.armory-promotion:has(.promotion-result){padding:5px 12px}
+.cultivation-pending,.promotion-result{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;padding:6px 10px;border:1px solid #a38367;color:#ffe3a5;background:linear-gradient(90deg,#563743,#35243c);text-align:left}
+.cultivation-pending span,.promotion-result span{font-size:12px}
+.cultivation-pending[data-ready="true"],.promotion-result{border-color:#cfaa70;background:linear-gradient(90deg,#694b35,#422c3d)}
+.reader{overflow:auto;scrollbar-width:thin;scrollbar-color:#a88763 #271b32;padding:17px 20px;border:1px solid #9e8160;color:#f3e7d7;background:linear-gradient(110deg,#33243ff5,#251b30e8),var(--silk) center/192px}
+.reader header,.manual-heading,.manual-result{display:flex;align-items:baseline;gap:5px 8px;flex-wrap:wrap}.reader>header{justify-content:space-between;margin-bottom:10px}
+.reader h3{font:600 24px var(--serif);margin:0}.reader h4{font:550 16px var(--serif);margin:0}
+.reader p{font-size:13px;line-height:1.6;margin:5px 0;overflow-wrap:anywhere}
+.reader>section{margin:10px 0;padding:10px;border:1px solid #aa8b6a64}
+.reader .actions{margin:9px 0}.reader ul,.reader ol,.promotion ul{list-style:none;margin:0;padding:0}
+.manual-chapters li{display:grid;grid-template-columns:3em minmax(0,1fr);gap:9px;padding:9px 0;border-top:1px solid #a08a7160}
+.manual-level,.manual-state{align-self:start;padding:2px 5px;border:1px solid #9f84666b;color:#efcf9c;font-size:12px;text-align:center}
+.manual-chapters [aria-current="step"] .manual-level{color:#301e24;background:#e8c88e}
+.manual-title{color:#f9e1b7;min-height:25px;text-align:left}.manual-title:after{content:"⌄";margin-left:6px;font-size:12px;color:#ceb082}
+.manual-result,.manual-type,.manual-unlock,.manual-detail,.armory-log p{font-size:12px;color:#d3bddf}.manual-detail{border-left:1px solid #a781a4;padding-left:8px}
+.manual .manual-chapters header{justify-content:space-between}.armory-log li{border-top:1px solid #a18a765e;padding:6px 0}.armory-log strong{color:#ead2a1}
+.armory-checks li,.promotion li{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid #a9937b54;padding:6px 0;font-size:13px;overflow-wrap:anywhere}.owned-count{white-space:nowrap;color:#efd5a6}.owned-count[data-ready="false"]{color:#ffb89e}
+.sheet,.promotion{box-sizing:border-box;width:min(410px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto;scrollbar-width:thin;color:#f0decb;padding:19px;margin:auto;border:1px solid #b3956a;background:linear-gradient(130deg,#412d52,#281c32 78%);box-shadow:0 14px 54px #0008}
+.sheet:not([open]),.promotion:not([open]),.portrait-dialog:not([open]){display:none}
+dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;margin:auto}
+.sheet .preview-input{width:100%;border:1px solid #947a9a;line-height:1.4}.detail-head>button{margin-left:auto}.sheet .diff-nums{flex-wrap:wrap;font-size:16px;overflow-wrap:anywhere;white-space:normal}
+.sheet .diff{margin:9px 0;padding:5px 0 9px}.sheet .feedback,.promotion p{font-size:12px;color:#d4bfdc;margin:8px 0}.sheet .feedback:empty{display:none}
+.promotion header,.promotion footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.promotion h4{margin:0;font:600 22px var(--serif)}.promotion-target{font-size:12px;color:#d4bfdc}.promotion ul{margin:8px 0 14px}.promotion li.is-pill{color:#f6d99f}.promotion footer{justify-content:flex-end}
+.changes[data-updated="false"]{color:#dfd1df;background:#302335;border-color:#725e78}
+@container dibing (max-width:1100px){
+ .head{gap:10px}.armory-panes{aspect-ratio:1.72;min-height:294px}.book-title{font-size:23px}.board{padding:10px;gap:9px}
+}
+@container dibing (max-width:800px){
+ .head{height:auto;gap:0 7px;padding:0 12px}.armory-panes{min-height:282px;aspect-ratio:1.55}
+ .journal{display:block}.lower{grid-template-columns:1fr 1fr}.book .treasure-flower{right:9px;width:56px;opacity:.50}.book-title{font-size:20px;max-width:90%}.book .section-open{right:8px;top:6px}
+}
+@container dibing (max-width:640px){
+ .armory-panes{order:0;min-height:0;aspect-ratio:auto;height:clamp(246px,65cqw,320px)}
+ .head{grid-template-rows:48px 36px}.board{padding:7px;gap:8px}
+ .weapon-interior{inset:28% 14px 11px 15px;gap:6px}.hero-copy{width:100%}
+ .weapon-title{font-size:clamp(30px,8cqw,46px);max-height:1.15em}
+ .weapon-note{max-width:100%;max-height:3.1em;line-height:1.5;font-size:12px;margin-top:4px}
+ .hero-actions .primary{padding:4px 9px}.form-area form input{width:125px}
+ .lower{grid-template-columns:1fr}.book .treasure-flower{width:77px;right:27px;opacity:1}.book-title{font-size:24px;margin:5px 0 7px;max-width:65%}
+ .reader{padding:12px}.reader h3{font-size:20px}.armory-promotion span{font-size:11px}
+}
+@container dibing (max-width:327px){
+ .head{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand tools" "changes changes" "nav nav";grid-template-rows:42px 26px 31px}
+ .main-nav{justify-self:stretch;justify-content:space-between}.brand{gap:4px}.brand h1{font-size:19px}.brand-mark{width:25px}
+ .head .tools{gap:5px}.changes{font-size:11px}.hero .ruyi{width:48px}.hero .ruyi.ne,.hero .ruyi.sw{width:29px}
+ .weapon-interior{inset:24% 9px 8px 11px}.hero .actions{gap:4px}.hero .actions button{font-size:12px;padding:3px 7px}
+ .book .treasure-flower{width:61px;right:20px}.book-title{font-size:20px}.name-thread{left:104px;right:46px}
+ .spirit-stats{padding:7px 8px 12px}.cult{padding:8px;gap:6px}.ascend{padding-left:7px}
+}
+@media(max-width:460px){.sheet,.promotion{padding:14px}.sheet .detail-head h2{font-size:21px}}
+@container dibing (max-width:235px){
+ .head{padding-inline:6px}.brand h1{font-size:16px;letter-spacing:1px}.brand-mark{width:17px;height:24px}
+ .tools .api-launch{font-size:11px;gap:3px}.fold{padding-left:5px;margin-left:0}.head .tools{gap:4px}
+ .board{padding:5px}.book .treasure-flower{width:45px;right:14px}.name-thread{display:none}
+}
+
+.main-nav .nav-item:not(.active) i {display:none}
+.work-panel.reader {
+  isolation:isolate;
+  background:linear-gradient(115deg,#33213ede,#24182db0),var(--silk) center/160px;
+}
+.reader .work-art {
+  pointer-events:none;z-index:-1;inset:0;
+  background-size:cover;background-position:center;
+  opacity:.65;mask-image:linear-gradient(125deg,#0000 6%,#0003 35%,#000 90%);
+}
+.reader.work-panel header .status {padding:2px 7px;border:1px solid #c2997d78;background:#271d32e0;color:#ffe1a8;font-size:12px}
+.work-panel .work-notice,.work-panel .work-last,.work-panel.reader>header {text-shadow:0 1px 4px #1b0d22}
+.reader .work-inspection {
+  margin:10px 0 8px;
+  padding:11px 14px;
+  background:linear-gradient(105deg,#543557df,#271a32ce);
+  border:1px solid #b39a7680;
+  box-shadow:inset 0 0 0 3px #25152970;
+}
+.work-inspection header {align-items:center;margin-bottom:6px}
+.work-inspection h4 {overflow-wrap:anywhere;min-width:0;font-family:var(--serif);color:#fff2da}
+.work-inspection .work-tier,.work-gain {
+  border:1px solid #dbba7899;
+  font:550 12px/1.5 var(--serif);
+  padding:1px 7px;
+  color:#ffe1a0;
+  background:#61465282;
+}
+.work-notice {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:5px 9px;margin:7px 0 10px;padding:8px 11px;
+  border:1px solid #b9927c96;border-left:2px solid #e1ae85;
+  background:linear-gradient(100deg,#693a4c9c,#3a233f8a);
+  color:#ffd4bf;font:500 13px/1.55 var(--serif);overflow-wrap:anywhere;
+}
+.work-notice[data-stage="已修成"] {color:#ffe2a5;border-color:#bf9c64ab;background:linear-gradient(100deg,#7451338c,#3a233f8a)}
+.work-notice strong {display:inline-flex;align-items:center;gap:8px}
+.work-notice span {font-size:12px;color:#f9e6d7}
+.work-notice .small-gem {width:6px;height:6px;background:currentColor;transform:rotate(45deg);box-shadow:0 0 7px currentColor}
+.reader .work-last {font-family:var(--serif);margin:15px 0 12px;color:#e7d2ce}
+.work-panel.reader .actions {gap:7px;margin:8px 0}
+.work-panel.reader .actions button {padding:6px 13px}
+.work-panel .armory-checks li:last-child {border-bottom:0}
+.armory-log li {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:9px;position:relative;padding:9px 0 10px 15px}
+.armory-log li:before {content:"";position:absolute;left:2px;top:17px;transform:rotate(45deg);width:5px;height:5px;background:#c09c6d}
+.armory-log li:first-child:before {background:#ffe197;box-shadow:0 0 7px #ffd174}
+.armory-log li strong,.armory-log li p {grid-column:1;min-width:0}
+.armory-log li p {margin-bottom:0;color:#e4d8e2}
+.armory-log li .work-gain {grid-area:1/2;align-self:center;font-family:var(--sans);border-color:#c79f5a66}
+.head .changes[data-attention="true"] {color:#ffe0b2;border-color:#bc8d68;background:linear-gradient(100deg,#62394b,#452541)}
+@container dibing (max-width:460px) {
+  .work-panel.reader .actions button {padding:5px 9px;font-size:12px}
+  .work-panel .work-inspection {padding:8px 9px}
+  .work-inspection .armory-checks li {font-size:12px}
+  .armory-log li {column-gap:4px;padding-left:13px}
+  .work-notice {padding:6px 8px}
+}
+
+
+.frame {
+  background:linear-gradient(110deg,#1c102ac7,#22133382),var(--moonlake) center/cover,#21152f;
+}
+.head {
+  background:linear-gradient(95deg,#22133185,#21142bd9 27%,#21142bc9 68%,#28183160),
+             var(--moonlake) center 26% / cover,#21152f;
+}
+.head .api-launch {
+  width:34px;height:34px;display:grid;place-items:center;padding:0;border:1px solid #dabe8561;
+  border-radius:50%;background:#291937b0;box-shadow:inset 0 0 8px #e2b07014;
+}
+.head .api-launch .icon {width:21px;height:21px;color:#ffe0a0}
+.head .api-launch:is(:hover,:focus-visible) {border-color:#f1c886;background:#503056}
+@container dibing (max-width:340px) {
+  .head .api-launch {width:28px;height:28px}
+  .head .api-launch .icon {width:18px;height:18px}
+}
+.frame .journal,.frame .reader,.sheet,.promotion {
+  background:linear-gradient(105deg,#21152af7,#2e1c3bd9 52%,#28173590),var(--moonlake) 76% center/cover,#21132d;
+}
+.frame .reader {text-shadow:0 1px 4px #110a19}
+.frame .work-art {opacity:.32}
+.frame .journal {background-position:center,82% center}
+.frame .spirit-stats {background:linear-gradient(100deg,#25192fe8,#331e43a3),var(--moonlake) right bottom/cover}
+.frame .book {background-color:#281837}
+.detail-actions {flex-wrap:wrap}
+.detail-api .detail-head {margin-bottom:10px}
+.detail-api .detail-head h2 {color:#ffdea0}
+.detail-api .field {margin-top:9px}
+.detail-api .preview-input {background:#1a1227d9;color:#f3e5f8;border-color:#ab87bc7a}
+.detail-api .api-title {
+  display:flex;align-items:center;gap:8px;color:#ffdfa7;font:600 17px var(--serif);
+  margin:17px 0 4px;
+}
+.detail-api .api-title::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#caa5648a,transparent)}
+.motion-switch {
+  display:flex;gap:9px;align-items:center;width:100%;padding:11px;
+  border:1px solid #d5b7dc42;background:linear-gradient(90deg,#422852b3,#23132fe8);
+  color:#f4e5fa;font:500 15px var(--serif);
+}
+.motion-switch .icon {color:#f5cf8b}
+.motion-switch i {
+  position:relative;width:41px;height:21px;margin-left:auto;border:1px solid #997b9a;
+  border-radius:16px;background:#271e30;
+}
+.motion-switch i::before {
+  content:"";position:absolute;left:3px;top:2px;width:15px;height:15px;
+  background:#b6a8bb;border-radius:50%;box-shadow:0 0 6px #191022;
+}
+.motion-switch[aria-checked="true"] i {background:linear-gradient(95deg,#7e508d,#ad6d98);border-color:#ecc88a}
+.motion-switch[aria-checked="true"] i::before {transform:translateX(18px);background:#ffeac0;box-shadow:0 0 8px #fad27f}
+.sheet[data-loading] .feedback::before {
+  content:"";display:inline-block;width:7px;height:7px;margin-right:9px;
+  background:#f4d59d;transform:rotate(45deg);
+}
+.ember-field {position:absolute;inset:0;overflow:hidden;pointer-events:none;display:none}
+@media (prefers-reduced-motion:no-preference) {
+  :host([data-dibing-motion="on"]) .ember-field {display:block}
+  .ember-field i {
+    position:absolute;bottom:0;width:3px;height:3px;border-radius:50%;
+    background:#fff1b9;box-shadow:0 0 6px 1px #ffd381ba;opacity:0;
+    animation:ember-rise var(--flight) var(--offset) ease-in-out infinite;
+  }
+  .ember-field i:nth-child(3n) {background:#f2dcff;box-shadow:0 0 8px 2px #bd82ff9e}
+  .ember-field i:nth-child(4n) {width:2px;height:2px}
+  :host([data-dibing-motion="on"]) .hero-art::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(112deg,transparent 35%,#d1a1ff15 45%,#ffe1a648 50%,transparent 58%);
+    animation:blade-sheen 7s ease-in-out infinite;
+  }
+  :host([data-dibing-motion="on"]) .nav-item.active::after {animation:unfold-rule .36s ease-out}
+  :host([data-dibing-motion="on"]) .track>span::before {
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(110deg,transparent 42%,#fff7e6bd 50%,transparent 58%) 135% 0/340% 100%;
+    animation:thread-shine 4.8s ease-in-out infinite;
+  }
+  :host([data-dibing-motion="on"]) .ascend .icon,
+  :host([data-dibing-motion="on"]) .changes:is([data-updated="true"],[data-attention="true"]) .icon,
+  :host([data-dibing-motion="on"]) .sheet[data-loading] .feedback::before {
+    animation:gem-light 1.9s ease-in-out infinite;
+  }
+  :host([data-dibing-motion="on"]) .ascend .icon {animation:ascend-mark 2.1s ease-in-out infinite}
+  :host([data-dibing-motion="on"]) .api-launch .icon {transition:transform .45s ease}
+  :host([data-dibing-motion="on"]) .api-launch:hover .icon {transform:rotate(60deg)}
+  :host([data-dibing-motion="on"]) .motion-switch i::before {transition:transform .2s ease}
+  :host([data-dibing-motion="on"]) .book:hover .treasure-flower {animation:flower-turn 8s linear infinite}
+  :host([data-dibing-motion="on"]) dialog[open] {animation:reveal-sheet .23s ease-out}
+  :host([data-dibing-motion="on"]) .manual-detail:not([hidden]) {animation:reveal-sheet .2s ease-out}
+  @keyframes ember-rise {
+    0% {transform:translate(0,4px);opacity:0}
+    23% {opacity:.94}
+    59% {transform:translate(var(--drift),-68px);opacity:.63}
+    100% {transform:translate(0,-152px);opacity:0}
+  }
+  @keyframes blade-sheen {
+    0%,70% {opacity:0;transform:translateX(-68%)}
+    81% {opacity:.84}
+    98%,100% {opacity:0;transform:translateX(65%)}
+  }
+  @keyframes thread-shine {0%,46% {background-position:135% 0} 88%,100% {background-position:-35% 0}}
+  @keyframes flower-turn {
+    from {transform:translateY(-50%) rotate(0)}
+    to {transform:translateY(-50%) rotate(360deg)}
+  }
+  @keyframes unfold-rule {from {transform:scaleX(.1)} to {transform:scaleX(1)}}
+  @keyframes gem-light {50% {opacity:.58;filter:drop-shadow(0 0 5px #f3bbff)}}
+  @keyframes ascend-mark {50% {transform:translateY(-3px);filter:drop-shadow(0 0 6px #ffcf77)}}
+  @keyframes reveal-sheet {from {opacity:0;scale:.98} to {opacity:1;scale:1}}
+}
+
+  `;
+  let sharedSheet;
+
+  const motionKey = 'bansheng-dibing.motion.v1';
+  const reducedMotion = host.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let effectsEnabled = true;
+  try { effectsEnabled = host.localStorage.getItem(motionKey) !== 'off'; } catch {}
+  const motionAllowed = () => effectsEnabled && !reducedMotion?.matches &&
+    typeof host.Element?.prototype.animate === 'function';
+
+  function applyMotion(mount) {
+    if (!mount?.shadowRoot) return;
+    const enabled = motionAllowed();
+    mount.dataset.dibingMotion = enabled ? 'on' : 'off';
+    if (!enabled) {
+      // Finish finite transitions so a half-folded panel cannot trap clicks.
+      for (const animation of mount.shadowRoot.getAnimations?.() || []) {
+        if (animation.effect?.getTiming().iterations !== Infinity) animation.finish();
+      }
+    }
+  }
+  function syncEffects() {
+    applyMotion(activeHook);
+    applyMotion(popup?.mount);
+  }
+  function motionControl() {
+    const toggle = button('', () => {
+      effectsEnabled = !effectsEnabled;
+      toggle.setAttribute('aria-checked',String(effectsEnabled));
+      try { host.localStorage.setItem(motionKey,effectsEnabled ? 'on' : 'off'); } catch {}
+      syncEffects();
+    });
+    toggle.className = 'motion-switch';
+    toggle.setAttribute('role','switch');
+    toggle.setAttribute('aria-checked',String(effectsEnabled));
+    toggle.append(icon('sun'),el('span','动态特效'),el('i'));
+    return toggle;
+  }
+  function emberField() {
+    const field = named('div','ember-field');
+    field.setAttribute('aria-hidden','true');
+    for (let i=0; i<14; i++) {
+      const spark = el('i');
+      spark.style.left = (12 + (i * 37) % 86) + '%';
+      spark.style.setProperty('--flight',(5 + i % 5) + 's');
+      spark.style.setProperty('--drift',(i % 2 ? -1 : 1) * (9 + i % 7 * 3) + 'px');
+      spark.style.setProperty('--offset',(-i * 1.71) + 's');
+      field.append(spark);
+    }
+    return field;
+  }
+
+  // A single URL probe per artwork is shared by all panels and dialogs.
+  const backgrounds = new Map();
+  function setBackdrop(mount,name) {
+    let task = backgrounds.get(name);
+    if (!task) {
+      task = new Promise(resolve => {
+        const probe = new host.Image();
+        probe.onload = () => resolve(artwork[name]);
+        probe.onerror = () => resolve(assetFallback + name + '.webp');
+        probe.src = artwork[name];
+      });
+      backgrounds.set(name,task);
+    }
+    task.then(url => {
+      if (mount.isConnected) mount.style.setProperty('--db-' + name,'url("' + url + '")');
+    });
+  }
+  function prepareArt(root) {
+    const mount = root.host;
+    for (const name of ['moonlake','silk','filigree']) setBackdrop(mount,name);
+    const weapon = root.querySelector('.hero')?.dataset.art;
+    if (weapon) setBackdrop(mount,weapon);
+  }
+
+  function attachStyles(root) {
+    applyMotion(root.host);
+    prepareArt(root);
+    if (host.CSSStyleSheet?.prototype.replaceSync && "adoptedStyleSheets" in root) {
+      if (!sharedSheet) { sharedSheet = new host.CSSStyleSheet(); sharedSheet.replaceSync(css); }
+      root.adoptedStyleSheets = [sharedSheet];
+    } else { const style=el("style",css);root.prepend(style); }
+  }
+
+  const own = (object, name) => Object.prototype.hasOwnProperty.call(object, name);
+  const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
+  function plain(value) {
+    if (typeof value !== 'string' || scaling.test(value) || /[<>\u0000-\u0008]/u.test(value)) return '';
+    return value.trim();
+  }
+
+  const validProgress = (value) => Number.isInteger(value) && value >= 0 && value <= 100;
+  const readAffection = (data) => {
+    const value = data?.stat_data?.事件?.玄觞好感;
+    return validProgress(value) ? value : null;
+  };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function short(value, limit) {
+    const result = plain(value);
+    return result.length <= limit && !/[\r\n\u0001-\u001f]/u.test(result) ? result : '';
+  }
+
+  function materialsFrom(value, maxTypes, maxQuantity) {
+    if (!Array.isArray(value) || value.length < 1 || value.length > maxTypes) return [];
+    const seen = new Set();
+    const result = [];
+    for (const material of value) {
+      const name = short(material?.名称, 32);
+      const raw = material?.数量;
+      const count = typeof raw === 'string' && /^\d+$/u.test(raw) ? Number(raw) : raw;
+      if (!name || seen.has(name) || !Number.isSafeInteger(count) || count < 1 || count > maxQuantity) return [];
+      seen.add(name);
+      result.push({ 名称: name, 数量: count });
+    }
+    return result;
+  }
+
+  function promotionMaterials(value) {
+    const list = materialsFrom(value, 3, 3);
+    return list.some(({ 名称 }) => pillNames.has(名称)) ? [] : list;
+  }
+
+  function promotionNeeds(details) {
+    const pill = promotionPills[details.帝灵修为];
+    return [...(pill ? [{ 名称: pill, 数量: 1 }] : []), ...details.晋升材料];
+  }
+
+  function bagCount(data, name) {
+    const bag = data?.stat_data?.主角?.储物袋;
+    const raw = record(bag) && own(bag, name) ? bag[name]?.数量 : undefined;
+    const count = typeof raw === 'string' && /^\d+$/u.test(raw) ? Number(raw) : raw;
+    return Number.isSafeInteger(count) && count > 0 ? count : 0;
+  }
+
+  const hasMaterials = (data, list) => list.length > 0 &&
+    list.every(({ 名称, 数量 }) => bagCount(data, 名称) >= 数量);
+  const spentMaterials = (before, after, list) => record(before?.stat_data?.主角) &&
+    list.every(({ 名称, 数量 }) => bagCount(before, 名称) - bagCount(after, 名称) >= 数量);
+
+  function repairPlan(raw) {
+    const id = Number.isSafeInteger(raw?.编号) && raw.编号 >= 0 ? String(raw.编号) : short(raw?.编号,48);
+    const part = short(raw?.部位, 48);
+    const place = short(raw?.场地, 60);
+    const tier = raw?.档位;
+    const materials = materialsFrom(raw?.材料, 12, 1000000);
+    if (!id || !part || !place || !own(repairRanges, tier) || !materials.length) return null;
+    return {
+      编号: id, 部位: part, 档位: tier, 材料: materials, 场地: place, 场地就绪: raw.场地就绪 === true,
+      现场: typeof raw.现场 === 'string' ? raw.现场 : '',
+    };
+  }
+
+  function sceneKey(data) {
+    const world = data?.stat_data?.世界;
+    // The sixth location component describes the surroundings and can change each turn.
+    return JSON.stringify([String(world?.当前地点 || '').split(/[·・]/u).slice(0, 5).join('·'), world?.危机程度 || '']);
+  }
+
+  const siteReady = (data, plan) => Boolean(plan?.场地就绪 && plan.现场 === sceneKey(data));
+  const repairReady = (data, plan) => siteReady(data, plan) && hasMaterials(data, plan.材料);
+
+  function techniqueLevel(data) {
+    const level = data?.stat_data?.主角?.功法?.[techniqueName]?.境界;
+    return techniqueChapters.findIndex((chapter) => chapter.level === level) + 1;
+  }
+
+  function unlockedChapters(realm) {
+    const stage = spiritRealms.indexOf(realm);
+    return chapterThresholds.filter((threshold) => stage >= spiritRealms.indexOf(threshold)).length;
+  }
+
+  const isChapter = (value) => Number.isInteger(value) && value >= 1 && value <= chapterNames.length;
+  function knownChapters(data) {
+    const entry = data?.stat_data?.主角?.功法?.[techniqueName];
+    if (!record(entry)) return 0;
+    const description = String(entry.描述 || '');
+    const annotation = description.match(/【已参悟诀段】[ \t]*([234])(?=\s|$)/u);
+    const oldNotes = description.matchAll(/已(?:参悟|领悟|补齐)(?:了)?(第二段|第三段|末段)|(第二段|第三段|末段)(?:诀文)?已(?:参悟|领悟|补齐)/gu);
+    const legacy = [...oldNotes].map((match) => chapterNames.indexOf(match[1] || match[2]) + 1);
+    return Math.max(1, techniqueLevel(data), Number(annotation?.[1] || 0), ...legacy);
+  }
+
+  function worldClock(value) {
+    if (typeof value !== 'string') return null;
+    const parts = value.match(/^(.+?)[·・]\s*(\d{1,6})年[·・]\s*(\d{1,2})月(\d{1,2})日[·・]\s*(\d{1,2})(?:点|时|:|：)(\d{1,2})分?$/u);
+    if (!parts) return null;
+    const [year, month, day, hour, minute] = parts.slice(2).map(Number);
+    const time = new Date(0);
+    time.setUTCFullYear(year, month - 1, day);
+    time.setUTCHours(hour, minute, 0, 0);
+    if (time.getUTCFullYear() !== year || time.getUTCMonth() !== month - 1 ||
+      time.getUTCDate() !== day || hour >= 24 || minute >= 60) return null;
+    return { era: parts[1], time: time.valueOf() };
+  }
+
+  function storedSpellAge(spell, data) {
+    const started = worldClock(spell?.起时);
+    const current = worldClock(data?.stat_data?.世界?.当前时间);
+    return started && current && started.era === current.era ? current.time - started.time : null;
+  }
+  const storedSpellExpired = (spell, data) => storedSpellAge(spell, data) >= 86_400_000;
+
+  function normalizeStoredSpell(raw) {
+    const spell = short(raw?.术法, 42);
+    return spell ? { 术法: spell, 起时: short(raw.起时, 90) } : null;
+  }
+
+  function changeFormLine(value) {
+    return '我选择「铸身」，将帝兵重铸为「' + value + '」。';
+  }
+
+  function visibleAction(text, label) {
+    return typeof text === 'string' && text.split(/\r?\n/u).some((line) => line.trim() === label);
+  }
+
+  function askedToReforge(text, name) {
+    return visibleAction(text, changeFormLine(name)) || (typeof text === 'string' && text.includes(name) &&
+      /(?:重铸成|重铸为|改铸成|改铸为|铸身.*改形)/u.test(text) && !/(?:不要|暂不|保留原|保持原)/u.test(text));
+  }
+
+  function api(name) {
+    for (const owner of [window, window.TavernHelper, host.TavernHelper]) {
+      if (typeof owner?.[name] === 'function') return owner[name].bind(owner);
+    }
+    const bound = host.TavernHelper?._bind?.['_' + name];
+    return typeof bound === 'function' ? bound.bind(window) : undefined;
+  }
+
+  function context() {
+    return (window.SillyTavern || host.SillyTavern)?.getContext?.();
+  }
+
+  const hasOriginalBookName = (name) => name === bookName || name === bookName + '.json' ||
+    /^伴生帝兵拓展\s*\(\d+\)$/.test(name);
+
+  function boundWorldbookNames() {
+    const names = new Set(api('getGlobalWorldbookNames')?.() || []);
+    try {
+      names.add(api('getChatWorldbookName')?.('current'));
+    } catch {
+      // A chat need not have a book of its own.
+    }
+    try {
+      const character = api('getCharWorldbookNames')?.('current');
+      for (const name of [character?.primary, ...(character?.additional || [])]) names.add(name);
+    } catch {
+      // A group chat can have global or chat books while no character is selected.
+    }
+    return [...names].filter((name) => typeof name === 'string' && name);
+  }
+
+  let worldbookMatches = new Map();
+
+  function bookEnabled() {
+    return boundWorldbookNames().some((name) => hasOriginalBookName(name) || worldbookMatches.get(name) === true);
+  }
+
+  async function checkRenamedWorldbooks() {
+    const names = boundWorldbookNames();
+    const matches = worldbookMatches;
+    if (names.some((name) => hasOriginalBookName(name) || matches.get(name) === true)) return;
+    const getWorldbook = api('getWorldbook');
+    if (!getWorldbook) return;
+    await Promise.all(names.filter((name) => !matches.has(name)).map(async (name) => {
+      try {
+        const entries = await getWorldbook(name);
+        // Workshop downloads can give the same entries a different worldbook name.
+        const content = entries.filter((entry) => entry.enabled).map((entry) => entry.content);
+        const hasForm = content.some((text) => typeof text === 'string' && text.includes(formTag));
+        const hasState = content.some((text) => typeof text === 'string' && stateTag.test(text));
+        matches.set(name, hasForm && hasState);
+      } catch {
+        // Retry on the next refresh if the book is still being loaded.
+      }
+    }));
+  }
+
+  function parseBlock(text, pattern) {
+    const match = text.match(pattern);
+    if (!match) return null;
+    try {
+      const body = match[1].trim();
+      const fence = String.fromCharCode(96).repeat(3);
+      const raw = body.startsWith(fence) && body.endsWith(fence) ? body.slice(3,-3).trim().replace(/^json\s*/iu,'') : body;
+      const data = JSON.parse(raw);
+      return record(data) ? { data, source: match[1].trim() } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function parseEvent(text) {
+    const event = parseBlock(text, storyTag)?.data;
+    const title = plain(event?.标题);
+    const managed = /^(?:唤醒玄觞|尝试晋升|发起晋升|探查裂痕|修补|弥隙|续纹|铸身|参悟《帝玄归元诀》)/u;
+    const options = Array.isArray(event?.选项) ? [...new Set(event.选项.map(plain).filter((value) =>
+      value && !managed.test(value)))] : [];
+    return title && options.length > 0 ? { title, options } : null;
+  }
+
+  let sharedMvu;
+  const getMvu = () => sharedMvu || window.Mvu || host.Mvu;
+  const getChat = () => api('getChatMessages');
+
+  function readMvuAt(scope) {
+    try {
+      const data = getMvu().getMvuData(scope);
+      return record(data?.stat_data?.主角) && record(data.stat_data.世界) ? data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function messageRecord(ctx, message) {
+    const raw = ctx.chat?.[message.message_id];
+    const swipe = raw?.swipe_info?.[raw.swipe_id];
+    return [message.extra?.[key], raw?.extra?.[key], swipe?.extra?.[key], swipe?.[key]].find(record);
+  }
+
+  function read() {
+    const ctx = context();
+    const chatId = ctx?.getCurrentChatId?.() ?? ctx?.chatId;
+    if (!chatId || !getChat() || !getMvu()?.getMvuData || !bookEnabled()) return null;
+
+    const replies = getChat()('0-{{lastMessageId}}', { role: 'all', hide_state: 'all' }).filter((message) =>
+      message.role === 'assistant' || (message.is_hidden && message.role === 'system' &&
+        ctx.chat?.[message.message_id]?.is_user === false && !message.extra?.type));
+    const messages = replies.filter((message) => !message.is_hidden);
+    const last = messages.at(-1);
+    if (!last) return null;
+    const full = getChat()(last.message_id, { include_swipes: true })[0];
+    const scope = { type: 'message', message_id: last.message_id };
+    const priorReplies = replies.slice(0, replies.indexOf(last));
+    const latestData = readMvuAt(scope);
+    let before = null;
+    for (let index = priorReplies.length - 1; index >= 0 && !before; index--) {
+      before = readMvuAt({ type: 'message', message_id: priorReplies[index].message_id });
+    }
+    const data = latestData || before;
+    if (!data) return null;
+    const chatKey = JSON.stringify([ctx.characterId, chatId]);
+    const branch = JSON.stringify([chatKey, last.message_id, full?.swipe_id, last.message]);
+    const currentRecord = messageRecord(ctx, last);
+    const previousRecord = priorReplies.findLast((message) => messageRecord(ctx, message));
+    const savedRecord = currentRecord || (previousRecord && messageRecord(ctx, previousRecord));
+    const sourceRecord = savedRecord || data.stat_data[key];
+    const previousInput = ctx?.chat?.[last.message_id - 1];
+    let actionText = previousInput?.is_user ? previousInput.mes : '';
+    if (!actionText && last.message_id > 0 && !previousInput) {
+      const input = getChat()(last.message_id - 1, { role: 'user' })[0];
+      if (input?.role === 'user') actionText = input.message;
+    }
+    const details = { ...initialRecord };
+    for (const field of Object.keys(initialRecord)) {
+      if (typeof sourceRecord?.[field] === 'string') details[field] = sourceRecord[field];
+    }
+    if (!spiritRealms.includes(details.帝灵修为)) details.帝灵修为 = '';
+    details.修为进度 = details.帝灵修为 === lastRealm ? 100 :
+      details.帝灵修为 && validProgress(sourceRecord?.修为进度) ? sourceRecord.修为进度 : 0;
+    // Crossing back to the mortal world suspends advancement, not the locked recipe.
+    details.晋升材料 = details.修为进度 === 100 && details.帝灵修为 !== lastRealm ?
+      promotionMaterials(sourceRecord?.晋升材料) : [];
+    details.唤醒暂缓 = !details.帝灵修为 && sourceRecord?.唤醒暂缓 === true;
+    details.待核销 = readBill(sourceRecord?.待核销);
+    details.待修部位 = details.待核销?.工单 || repairPlan(sourceRecord?.待修部位);
+    details.已修部位 = Array.isArray(sourceRecord?.已修部位) ? sourceRecord.已修部位.filter((part) =>
+      short(part?.编号, 48) && short(part?.部位, 48)) : [];
+    details.兵纹线索 = short(sourceRecord?.兵纹线索, 150);
+    details.休养中 = sourceRecord?.休养中 === true;
+    details.已参悟诀段 = isChapter(sourceRecord?.已参悟诀段) ? sourceRecord.已参悟诀段 : knownChapters(before || data);
+    details.已修成功法 = isChapter(sourceRecord?.已修成功法) ? sourceRecord.已修成功法 : techniqueLevel(before || data);
+    const stored = record(sourceRecord) && own(sourceRecord, '藏术') ? sourceRecord.藏术 : sourceRecord?.留印;
+    details.藏术 = normalizeStoredSpell(stored);
+    details.记载 = Array.isArray(sourceRecord?.记载) ? sourceRecord.记载.filter((entry) =>
+      short(entry?.标题, 36) && plain(entry?.结果)) : [];
+    const item = data.stat_data.主角.器物?.[key];
+    const techniqueGranted = savedRecord?.已传归元诀 === true;
+    return { data, before, actionText, scope, branch, chatKey, messages, last, full, item, details,
+      previousId: priorReplies.at(-1)?.message_id,
+      priorState: (previousRecord && messageRecord(ctx, previousRecord)) || before?.stat_data?.[key],
+      currentRecord, mvuPending: !latestData, affection: readAffection(data),
+      hasFormEvent: last.message.includes(formTag) || priorReplies.some((message) => message.message.includes(formTag)),
+      registered: Boolean(savedRecord), techniqueGranted };
+  }
+
+  function seedFortune(protagonist) {
+    if (!record(protagonist.器物) || !own(protagonist.器物, key)) return false;
+    const fortunes = protagonist.气运 ??= {};
+    if (!record(fortunes) || own(fortunes, key)) return false;
+    fortunes[key] = { ...fortuneDefaults };
+    return true;
+  }
+
+  function seedItem(data, registered) {
+    const protagonist = data.stat_data.主角;
+    if (!own(protagonist, '器物') && !registered) protagonist.器物 = {};
+    const inventory = protagonist.器物;
+    if (!record(inventory) || (registered && !own(inventory, key))) return false;
+    const original = protagonist.气运?.[key]?.效果;
+    const inherited = plain(original);
+    const defaults = { ...itemDefaults, 描述: inherited.length >= 30 ? inherited : itemDefaults.描述 };
+    if (!own(inventory, key)) {
+      inventory[key] = defaults;
+      return true;
+    }
+    const item = inventory[key];
+    if (!record(item)) return false;
+    let changed = false;
+    for (const [field, value] of Object.entries(defaults)) {
+      if (own(item, field)) continue;
+      item[field] = value;
+      changed = true;
+    }
+    return changed;
+  }
+
+  function seedTechnique(data) {
+    const protagonist = data.stat_data.主角;
+    if (!own(protagonist, '功法')) protagonist.功法 = {};
+    const techniques = protagonist.功法;
+    if (!record(techniques) || own(techniques, techniqueName)) return false;
+    techniques[techniqueName] = { ...techniqueDefaults };
+    return true;
+  }
+
+  function clearLegacy(data) {
+    const legacy = data.stat_data[key];
+    if (!record(legacy) || !Object.entries(legacy).every(([field, value]) =>
+      own(initialRecord, field) && typeof value === 'string')) return false;
+    delete data.stat_data[key];
+    const properties = data.schema?.properties;
+    const fields = properties?.[key]?.properties;
+    if (record(fields) && Object.keys(fields).every((field) => own(initialRecord, field))) delete properties[key];
+    return true;
+  }
+
+  function remember(next, title, result) {
+    next.记载 = [...next.记载, { 标题: title, 结果: result }];
+  }
+
+  function recordLoss(view, next, title, reported, required) {
+    const list = materialsFrom(reported, required.length, 1000000);
+    if (!list.length || !list.every((item) =>
+      required.some(({ 名称, 数量 }) => 名称 === item.名称 && 数量 >= item.数量))) return true;
+    if (!spentMaterials(view.before, view.data, list)) return false;
+    remember(next, title, list.map(({ 名称, 数量 }) => 名称 + '×' + 数量).join('、'));
+    return true;
+  }
+
+  function partKey(value) {
+    if (Number.isSafeInteger(value) && value >= 0) return String(value);
+    return short(value, 48).normalize('NFKC').replace(/\s+/gu, '').toLowerCase();
+  }
+
+  function samePart(a, b) {
+    return partKey(a.编号) === partKey(b.编号) || partKey(a.部位) === partKey(b.部位);
+  }
+
+  function matchesWork(result, plan) {
+    if (!plan || !record(result)) return false;
+    const id = partKey(result.编号);
+    const part = partKey(result.部位);
+    const name = partKey(plan.部位);
+    if (part && part !== name) return false;
+    return id === partKey(plan.编号) || id === name || part === name;
+  }
+
+  // A fresh inspection can update the site. It cannot change an accepted bill.
+  function inspectWork(raw, current, data) {
+    const plan = repairPlan(raw);
+    if (!plan) return null;
+    const fixed = current && samePart(current, plan) ? current : plan;
+    return { ...fixed, 场地: plan.场地, 场地就绪: plan.场地就绪, 现场: sceneKey(data) };
+  }
+
+  function readBill(raw) {
+    const plan = repairPlan(raw?.工单);
+    const counts = raw?.原有数量;
+    if (!plan || !Number.isInteger(raw.楼层) || !Array.isArray(counts) ||
+        counts.length !== plan.材料.length || !counts.every((n,i) => Number.isSafeInteger(n) && n >= plan.材料[i].数量)) return null;
+    if (!record(raw.结算) || !matchesWork(raw.结算,plan) || raw.结算.结果 !== '完成') return null;
+    return { ...raw, 工单:plan, 下一处:repairPlan(raw.下一处) };
+  }
+
+  function unpaidMaterials(bill, data) {
+    const bag = data?.stat_data?.主角?.储物袋;
+    if (!record(bag)) return bill.工单.材料;
+    const missing = [];
+    bill.工单.材料.forEach(({名称, 数量}, i) => {
+      const value = bag[名称]?.数量;
+      const valid = !own(bag, 名称) || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+        || (typeof value === 'string' && /^\d+$/u.test(value));
+      const spent = valid ? Math.max(0, bill.原有数量[i] - bagCount(data, 名称)) : 0;
+      if (spent < 数量) missing.push({名称,数量:数量 - spent});
+    });
+    return missing;
+  }
+
+  function needsReview(reason, work) {
+    return { 状态:'待补判', 原因:reason, 部位:work?.部位 || '' };
+  }
+
+  function applyRepair(next, bill, data) {
+    const plan = bill.工单;
+    const result = bill.结算;
+    const repeated = next.已修部位.some(previous => samePart(previous,plan));
+    const before = next.修为进度;
+    if (next.帝灵修为 && !repeated) {
+      const [low, high] = repairRanges[plan.档位];
+      const cap = high === 10 && result.关键结构完整 !== true ? 9 : high;
+      const raw = result.修为增量;
+      const amount = Number.isInteger(raw) ? raw : /^\+?\d{1,4}$/u.test(String(raw)) ? Number(raw) : low;
+      next.修为进度 = Math.min(100, before + Math.max(low, Math.min(amount, cap)));
+    }
+    if (!repeated) next.已修部位 = [...next.已修部位, {编号:plan.编号,部位:plan.部位}];
+    next.待核销 = null;
+    next.待修部位 = bill.下一处;
+    if (plan.档位 !== '弥隙') next.兵纹线索 = short(result.兵纹线索, 150) || next.兵纹线索;
+    const gain = next.修为进度 - before;
+    const note = gain ? '修为 +' + gain : repeated ? '旧处重修' : next.修为进度 === 100 ? '修为已满' : '帝灵沉寂';
+    remember(next, plan.档位, plan.部位 + '已修复 · ' + note);
+    const newForm = short(bill.改形, 40);
+    if (newForm && plan.档位 === '铸身' && newForm !== next.器形) {
+      next.器形 = newForm;
+      next.器形描述 = own(forms, newForm) ? forms[newForm] : newForm;
+      remember(next, '器形重铸', newForm);
+    }
+    next.器形描述 = plain(bill.器形描述) || next.器形描述;
+    next.状态 = short(bill.状态,28) || next.状态;
+    if (next.修为进度 === 100 && canAscendFrom(next.帝灵修为, data) && !next.晋升材料.length) {
+      next.晋升材料 = promotionMaterials(bill.晋升材料);
+    }
+    return {状态:'已修成',部位:plan.部位,档位:plan.档位,增量:gain,原因:note,耗材:plan.材料};
+  }
+
+  function reconcileBill(view, next, payload) {
+    const bill = next.待核销;
+    const plan = bill.工单;
+    const id = partKey(plan.编号);
+    const sameTurn = bill.楼层 === view.last.message_id;
+    const confirmed = partKey(payload?.核销) === id || matchesWork(payload?.修补结算,plan) && payload.修补结算.结果 === '完成';
+    const missing = unpaidMaterials(bill, view.data);
+    if (!sameTurn && partKey(payload?.撤回核销) === id && view.actionText.includes('撤回核销')) {
+      next.待核销 = null;
+      next.待修部位 = plan;
+      return {状态:'已撤回',部位:plan.部位,原因:'保留待修部位'};
+    }
+
+    // Accept a delayed write on this turn or the immediately following reply.
+    // A different transaction or a later floor needs explicit attribution.
+    const otherUse = payload?.晋升结果 || payload?.修补结算 || payload?.勘查 ||
+      /出售|售出|卖掉|卖给|赠给|赠予|送给|炼丹|炼器|丢弃|交易|购买|交换|炼药|换取|消耗于/u.test(
+        view.actionText + '\n' + storyText(view.last.message));
+    const nextReply = bill.楼层 === view.previousId && !otherUse && !payload?.核销 &&
+      plan.材料.every(({名称,数量},i) => bill.原有数量[i] - bagCount(view.data,名称) === 数量);
+    if (!missing.length && (sameTurn || nextReply || confirmed)) {
+      const settled = applyRepair(next,bill,view.data);
+      if (!sameTurn && payload?.勘查) {
+        const following = inspectWork(payload.勘查,next.待修部位,view.data);
+        if (following && !samePart(following, plan)) next.待修部位 = following;
+      }
+      return settled;
+    }
+    return {状态:'待核销',部位:plan.部位,档位:plan.档位,原因:missing.length ? '耗材待扣' : '核对耗材归属'};
+  }
+
+  function resolveWork(view, next, payload) {
+    if (next.待核销) return reconcileBill(view,next,payload);
+    const previous = next.待修部位;
+    const result = payload?.修补结算;
+    const current = inspectWork(payload?.勘查,previous,view.data);
+    if (!result) {
+      if (current) next.待修部位 = current;
+      else if (payload?.勘查 === null) next.待修部位 = null;
+      if (payload?.勘查 && !current) return needsReview('勘查清单不全',previous);
+      if (repairClaim(view)) return needsReview('缺少修补结果',next.待修部位);
+      return null;
+    }
+
+    // Match the operation before applying a second, unrelated inspection.
+    const inline = inspectWork(result,previous,view.data);
+    const work = [current,previous,inline].find(plan => matchesWork(result, plan));
+    if (!work) {
+      if (!previous && current) next.待修部位 = current;
+      return needsReview(previous || current ? '部位与勘查不符' : '缺少勘查清单',next.待修部位);
+    }
+    const conflict = next.已修部位.some(p => partKey(p.编号) === partKey(result.编号) && !samePart(work,p));
+    if (conflict) return needsReview('部位编号冲突',work);
+    next.待修部位 = work;
+    if (!siteReady(work === previous ? view.before : view.data,work)) return needsReview('场地待核实',work);
+    if (!['完成','中断'].includes(result.结果)) return needsReview('修补结果不明',work);
+    if (result.结果 === '中断') {
+      const consumed = materialsFrom(result.消耗,work.材料.length,1000000);
+      if (result.消耗?.length && (!consumed.length || !consumed.every(item =>
+        work.材料.some(cost => cost.名称 === item.名称 && cost.数量 >= item.数量)))) return needsReview('中断清单不符',work);
+      if (consumed.length && !recordLoss(view,next,'修补耗材',consumed,work.材料)) return needsReview('中断耗材待核实',work);
+      return {状态:'已中断',部位:work.部位,原因:'保留待修部位'};
+    }
+    if (!hasMaterials(view.before,work.材料)) return needsReview('修补前材料不足',work);
+    const newForm = short(result.新器形,40);
+    const following = current && !samePart(current,work) ? current : null;
+    next.待核销 = {
+      楼层:view.last.message_id,
+      工单:work,
+      原有数量:work.材料.map(item => bagCount(view.before,item.名称)),
+      结算:{编号:work.编号,部位:work.部位,结果:'完成',修为增量:result.修为增量,
+        关键结构完整:result.关键结构完整 === true,兵纹线索:short(result.兵纹线索,150)},
+      改形:newForm && askedToReforge(view.actionText,newForm) ? newForm : '',
+      下一处:following,
+      状态:short(payload.状态,28),
+      器形描述:plain(payload.器形描述),
+      晋升材料:promotionMaterials(payload.晋升材料)
+    };
+    return reconcileBill(view,next,payload);
+  }
+
+  function settlePromotion(view, next, payload) {
+    const destination = nextRealm(next.帝灵修为,view.data);
+    if (!destination || next.修为进度 !== 100 || !next.晋升材料.length) return true;
+    const materials = promotionNeeds(next);
+    if (!hasMaterials(view.before, materials)) return true;
+    if (payload.晋升结果 === '中断') return recordLoss(view, next, '晋升耗材', payload.晋升消耗, materials);
+    const completed = payload.晋升结果 === '完成' || payload.晋升成功 === true;
+    if (!completed || payload.帝灵修为 !== destination) return true;
+    if (!spentMaterials(view.before, view.data, materials)) return false;
+    const target = payload.帝灵修为;
+    remember(next, '玄觞晋升', next.帝灵修为 + ' → ' + target);
+    next.帝灵修为 = target;
+    next.修为进度 = target === lastRealm ? 100 : 0;
+    next.晋升材料 = [];
+    return true;
+  }
+
+
+
+  function settleTechnique(view, next, payload) {
+    const studied = payload?.参悟完成;
+    const level = techniqueLevel(view.data);
+    if (level && isChapter(studied) && studied === Math.max(1, next.已参悟诀段) + 1 &&
+      studied <= unlockedChapters(next.帝灵修为)) {
+      next.已参悟诀段 = studied;
+      remember(next, '参悟《帝玄归元诀》', chapterNames[studied - 1]);
+    }
+    if (level > next.已修成功法) {
+      if (level > 1) remember(next, '《帝玄归元诀》', '修成' + techniqueChapters[level - 1].level);
+      next.已修成功法 = level;
+    }
+    next.已参悟诀段 = Math.max(next.已参悟诀段, level);
+
+    const age = storedSpellAge(next.藏术, view.data);
+    const result = payload?.藏术结算;
+    if (age >= 86_400_000 || (age === null && result === '到期') ||
+      result === '玄觞引发' || result === '玄觞散去') {
+      next.藏术 = null;
+    }
+    if (level === chapterNames.length && !next.藏术) {
+      const spell = normalizeStoredSpell(payload?.藏术);
+      if (spell) next.藏术 = { ...spell, 起时: short(view.data.stat_data.世界.当前时间, 90) };
+    }
+  }
+
+  function storyText(message) {
+    return message.replace(/\[(DibingEvent|DibingState)\][\s\S]*?\[\/\1\]/gi,'')
+      .replace(/<(think|thinking|analysis|UpdateVariable)\b[^>]*>[\s\S]*?<\/\1>/gi,'').replaceAll(formTag,'').trim();
+  }
+
+  function repairClaim(view) {
+    if (!view.details.器形) return false;
+    const story = storyText(view.last.message);
+    if (/尚未修成|中断|未能修复|无法修补|未曾动手|未完成|暂缓修补|修补失败/u.test(story)) return false;
+    if (/我选择「(?:弥隙|续纹|铸身)」|我要修补「/u.test(view.actionText)) return true;
+    const action = /修补|修复|弥隙|续纹|铸身|重铸/u.test(view.actionText);
+    const work = view.details.待修部位;
+    const paid = work && spentMaterials(view.before,view.data,work.材料);
+    const evidence = /修复|修补|弥合|合拢|补完|续好|重铸|归位|接续|消耗/u.test(story);
+    if ((action || paid) && evidence) return true;
+    const aboutArtifact = work || action || /帝兵|玄觞|弥隙|续纹|铸身|兵纹|断纹/u.test(story);
+    return aboutArtifact && /(?:已经|成功|终于|顺利|彻底|完全|完成了?|已)(?:完全|彻底)?(?:弥隙|续纹|铸身|修复|修补)|(?:修补|修复|弥隙|续纹|铸身)(?:完成|完毕|成功|已成)|(?:裂隙|裂痕|浅裂|断纹|裂口)[^。！？\n]{0,10}(?:已合|合拢|修复|愈合)/u.test(story);
+  }
+
+  function readStoryReceipt(message) {
+    const blocks = [];
+    for (const match of message.matchAll(new RegExp(stateTag.source, 'g'))) {
+      const receipt = parseBlock(match[0],stateTag);
+      if (receipt) blocks.push(receipt);
+    }
+    if (!blocks.length) return null;
+    // Some models put the inspection and the result into adjacent blocks.
+    const data = blocks.reduce((fields,block) => ({...fields,...block.data}),{});
+    return {data,source:blocks.map(block => block.source).join('\n')};
+  }
+
+  function receiptFor(view) {
+    const native = readStoryReceipt(view.last.message);
+    const supplement = extraReceipt(view);
+    if (!native || !supplement) return native || supplement;
+    // A supplement only fills the failed work, never the other successful actions.
+    const data = {...native.data};
+    for (const field of ['勘查','修补结算','核销']) {
+      if (own(supplement.data,field)) data[field] = supplement.data[field];
+    }
+    if (!data.晋升材料 && supplement.data.晋升材料) data.晋升材料 = supplement.data.晋升材料;
+    return {data,source:native.source + '\n' + supplement.source};
+  }
+
+  function recoverUnsettled(view, receipt) {
+    // Old clients marked ignored work as read. Only retry the active message
+    // when its history proves that no repair was committed on this branch.
+    if (view.currentRecord?.本轮修补 || !receipt?.data.修补结算 || !view.priorState) return false;
+    const previous = view.priorState.记载;
+    return Array.isArray(previous) && !view.details.记载.slice(previous.length).some(entry =>
+      own(repairRanges,entry.标题) || entry.标题 === '修补耗材');
+  }
+
+  function applyStory(next, payload, work, data) {
+    if (!work || work.状态 === '已修成') {
+      if (next.器形) next.器形描述 = plain(payload.器形描述) || next.器形描述;
+      next.状态 = short(payload.状态,28) || next.状态;
+    }
+    if (payload.兵纹线索 === null && !payload.修补结算) next.兵纹线索 = '';
+    if (canAscendFrom(next.帝灵修为, data) && next.修为进度 === 100 && !next.晋升材料.length) {
+      next.晋升材料 = promotionMaterials(payload.晋升材料);
+    }
+    if (spiritRealms.indexOf(next.帝灵修为) >= spiritRealms.indexOf('金丹期')) {
+      if (payload.玄觞动静 === '退养') next.休养中 = true;
+      if (payload.玄觞动静 === '恢复') next.休养中 = false;
+    }
+  }
+
+  function resolveTurn(view) {
+    const receipt = receiptFor(view);
+    const local = view.currentRecord;
+    const freshReceipt = receipt && receipt.source !== local?.回执;
+    const payload = freshReceipt || recoverUnsettled(view,receipt) ? receipt.data : null;
+    const next = {...view.details};
+    if (!next.帝灵修为 && (payload?.唤醒 === true || payload?.帝灵修为 === spiritRealms[1])) {
+      next.帝灵修为 = spiritRealms[1];
+      next.唤醒暂缓 = false;
+      next.修为进度 = 0;
+      remember(next, '玄觞初醒', '炼气期 · 传下《帝玄归元诀》首段');
+    }
+
+    let work = null;
+    let accepted = true;
+    const finished = ['已修成','已中断','已撤回'].includes(local?.本轮修补?.状态);
+    if (!finished && (next.待核销 || payload || (!local?.本轮修补 && repairClaim(view)))) {
+      work = resolveWork(view,next,payload);
+    }
+    if (payload) {
+      if (!work && !payload.修补结算 && (payload.晋升结果 || payload.晋升成功 === true)) {
+        accepted = settlePromotion(view,next,payload);
+      }
+      if (accepted) applyStory(next,payload,work,view.data);
+    }
+    settleTechnique(view,next,payload);
+    const changed = !same(next,view.details);
+    const feedbackChanged = work && !same(work,local?.本轮修补);
+    if (!changed && !feedbackChanged && !(payload && accepted) && view.registered) return null;
+
+    if (work) next.本轮修补 = work;
+    if (payload && accepted) next.回执 = receipt.source;
+    if (view.details.帝灵修为 && view.details.帝灵修为 !== next.帝灵修为) {
+      next.本轮晋升 = { 原境界:view.details.帝灵修为,新境界:next.帝灵修为 };
+    }
+    return {...next,本轮变更:changed || local?.本轮变更 === true};
+  }
+
+  let disposed = false;
+  let generating = false;
+  let variableUpdate = false;
+  let waitingForMvu = false;
+  let ready = false;
+  let queue = Promise.resolve();
+  let timer;
+  let startup;
+  let observer;
+  let injection;
+  let injectedText = '';
+  let selectedAction;
+  let presentation;
+  let fallbackHook;
+  let activeHook;
+  const stops = [];
+  const mounts = new WeakMap();
+
+  function busy() {
+    return generating || variableUpdate || getMvu()?.isDuringExtraAnalysis?.()
+      || doc.body?.dataset.generating === 'true';
+  }
+
+  function enqueue(work) {
+    const pending = queue.then(() => { if (!disposed) return work(); });
+    queue = pending.catch((error) => console.error('[伴生帝兵]', error));
+    return pending;
+  }
+
+  async function saveMvuData(view, data) {
+    const fresh = read();
+    if (fresh?.branch !== view.branch || fresh.mvuPending) return null;
+    if (!same(fresh.data.stat_data,view.data.stat_data)) {
+      schedule();
+      return null;
+    }
+    await getMvu().replaceMvuData(data, view.scope);
+    const saved = read();
+    if (saved?.branch !== view.branch) return null;
+    api('eventEmit')?.('daoyuan_mvu_manual_updated');
+    return saved;
+  }
+
+  async function saveRecord(view, state) {
+    const fresh = read();
+    if (fresh?.branch !== view.branch || fresh.mvuPending) return null;
+    const { swipes_info: swipes, swipe_id: swipe } = fresh.full || {};
+    if (!Array.isArray(swipes) || !Number.isInteger(swipe)) return null;
+    const info = structuredClone(swipes);
+    // The active message has its own extras. A Tavern swipe can wrap its extras in a metadata object.
+    const currentSwipe = info[swipe];
+    let extra = record(fresh.last.extra) ? fresh.last.extra : currentSwipe;
+    if (extra === currentSwipe && record(currentSwipe?.extra)) extra = currentSwipe.extra;
+    if (!record(extra)) extra = {};
+    const previous = record(extra[key]) ? extra[key] : {};
+    const next = fresh.techniqueGranted ? { ...state, 已传归元诀: true } : state;
+    info[swipe] = { ...extra, [key]: { ...previous, ...next } };
+    await api('setChatMessages')([{ message_id: fresh.last.message_id, swipes_info: info }], { refresh: 'none' });
+    const saved = read();
+    if (saved?.branch !== view.branch) return null;
+    const actual = saved.currentRecord;
+    return record(actual) && Object.entries(next).every(([field, value]) => same(actual[field], value)) ? saved : null;
+  }
+
+  function promotionContext(view) {
+    const {details,data} = view;
+    const destination = nextRealm(details.帝灵修为,data);
+    const extras = destination && details.修为进度 === 100 ? details.晋升材料 : [];
+    return {
+      所在界: inXianWorld(data) ? '仙界' : '玄天界',
+      下一境界: destination || undefined,
+      晋升材料: extras,
+      晋升清单: extras.length ? promotionNeeds(details) : [],
+    };
+  }
+
+  function currentRecord(view) {
+    const {details} = view;
+    return {
+      器形: plain(details.器形),
+      器形描述: plain(details.器形描述),
+      状态: plain(details.状态),
+      帝灵修为: details.帝灵修为,
+      玄觞能力: details.帝灵修为 ? realmAbilities[details.帝灵修为] || '' : '',
+      修为进度: details.修为进度,
+      玄觞好感: details.帝灵修为 ? view.affection : undefined,
+      ...promotionContext(view),
+      待修部位: details.待修部位 && {
+        编号: details.待修部位.编号,
+        部位: details.待修部位.部位,
+        档位: details.待修部位.档位,
+        材料: details.待修部位.材料,
+        场地: details.待修部位.场地,
+        场地就绪: siteReady(view.data, details.待修部位),
+        材料齐备: hasMaterials(view.data, details.待修部位.材料),
+      },
+      已修部位: details.已修部位.map(({编号,部位}) => ({编号,部位})),
+      待核销: details.待核销 && {
+        编号:details.待核销.工单.编号,部位:details.待核销.工单.部位,
+        尚欠:unpaidMaterials(details.待核销,view.data)
+      },
+      兵纹线索: details.兵纹线索,
+      玄觞休养: details.休养中,
+      已参悟诀段: Math.max(details.已参悟诀段, techniqueLevel(view.data)),
+      藏术: details.藏术,
+    };
+  }
+
+  function injectRecord(view) {
+    const content = record(view?.item) ? '【伴生帝兵记录】\n' + JSON.stringify(currentRecord(view)) : '';
+    if (content === injectedText) return;
+    if (injection?.uninject) injection.uninject();
+    else if (injectedText) api('uninjectPrompts')?.([promptId]);
+    injection = content ? api('injectPrompts')?.([{
+      id: promptId, position: 'in_chat', depth: 1, role: 'system', content, should_scan: false,
+    }]) : null;
+    injectedText = content;
+  }
+
+  function el(tag, value) {
+    const node = doc.createElement(tag);
+    if (value) node.textContent = value;
+    return node;
+  }
+
+  function button(name, callback, disabled = false) {
+    const node = el('button', name);
+    node.type = 'button';
+    node.disabled = disabled;
+    node.addEventListener('click', callback);
+    return node;
+  }
+
+  function selectAction(view, line, allowed = () => true) {
+    if (busy()) return false;
+    const latest = read();
+    const input = doc.querySelector('#send_textarea');
+    if (!input || latest?.branch !== view.branch || latest.mvuPending || !record(latest.item) || !allowed(latest)) return false;
+    const prior = selectedAction?.chatKey === latest.chatKey ? selectedAction.line : '';
+    const draft = input.value.split('\n').filter((text) => text !== line && (!prior || text !== prior)).join('\n');
+    input.value = draft + (draft && !draft.endsWith('\n') ? '\n' : '') + line;
+    selectedAction = { chatKey: latest.chatKey, line };
+    input.dispatchEvent(new host.Event('input', { bubbles: true }));
+    input.focus();
+    return true;
+  }
+
+  const actionLine = (label) => '我选择「' + label + '」。';
+  const studyAllowed = (view, number) => techniqueLevel(view.data) > 0 &&
+    number === Math.max(1, view.details.已参悟诀段, techniqueLevel(view.data)) + 1 &&
+    number <= unlockedChapters(view.details.帝灵修为);
+
+  function armoryButton(text, callback, disabled = false, primary = false) {
+    const control = button(text, callback, disabled);
+    control.className = 'armory-action' + (primary ? ' primary' : '');
+    return control;
+  }
+
+  function materialRow(data, material) {
+    const { 名称, 数量 } = material;
+    const count = bagCount(data, 名称);
+    const row = el('li');
+    const value = el('span', count + ' / ' + 数量);
+    value.className = 'owned-count';
+    value.dataset.ready = String(count >= 数量);
+    value.setAttribute('aria-label', '已有 ' + count + '，所需 ' + 数量);
+    row.append(el('span', 名称), value);
+    return row;
+  }
+
+  function roundChanges(view) {
+    const list = [];
+    if (view.mvuPending) return list;
+    const old = view.priorState || {};
+    const compare = (label, from, to) => {
+      if (!same(from,to)) list.push({label,from:from ?? '未有',to:to ?? '未有'});
+    };
+    if (view.priorState || view.currentRecord) {
+      const d = view.details;
+      for (const [field,label] of [['器形','帝兵器形'],['器形描述','器形描述'],['状态','器身状态'],['帝灵修为','玄觞境界']]) {
+        compare(label,old[field] || initialRecord[field] || null,d[field] || null);
+      }
+      compare('玄觞修为',validProgress(old.修为进度) ? old.修为进度 : 0,d.修为进度);
+      compare('玄觞休养',old.休养中 ? '休养中' : '平常',d.休养中 ? '休养中' : '平常');
+      compare('兵纹线索',old.兵纹线索 || null,d.兵纹线索 || null);
+      compare('已参悟诀段',old.已参悟诀段 || knownChapters(view.before),d.已参悟诀段);
+      compare('兵中藏法',old.藏术?.术法 || old.留印?.术法 || null,d.藏术?.术法 || null);
+      const supplies = m => (Array.isArray(m) ? m : []).filter(x => x?.名称).map(x => x.名称 + '×' + x.数量).join('、') || null;
+      const work = p => p ? [p.档位,p.部位,p.场地,supplies(p.材料),p.场地就绪 ? '场地就绪' : '场地待备'].filter(Boolean).join(' · ') : null;
+      compare('待修部位',work(old.待修部位),work(d.待修部位));
+      compare('晋升附材',supplies(old.晋升材料),supplies(d.晋升材料));
+    }
+    if (view.before) {
+      const was = view.before.stat_data.主角;
+      const now = view.data.stat_data.主角;
+      const fortuneText = entry => record(entry) ? [entry.使用状态, entry.压制状态, entry.效果].filter(Boolean).join(' · ') || '已登记' : null;
+      compare('帝兵气运',fortuneText(was.气运?.[key]),fortuneText(now.气运?.[key]));
+      const itemText = item => !record(item) ? null : [item.状态,item.损耗度 === undefined ? '' : '损耗度 ' + item.损耗度,item.描述].filter(Boolean).join(' · ');
+      const method = t => !record(t) ? null : [t.境界,t.熟练度 === undefined ? '' : '熟练度 ' + t.熟练度].filter(Boolean).join(' · ');
+      compare('主角器物',itemText(was.器物?.[key]),itemText(view.item));
+      compare(techniqueName,method(was.功法?.[techniqueName]),method(now.功法?.[techniqueName]));
+      if (view.details.帝灵修为) compare('玄觞好感',readAffection(view.before),view.affection);
+      const tracked = new Set(materialsFrom(view.currentRecord?.本轮修补?.耗材,12,1000000).map(item => item.名称));
+      for (const source of [old,view.details]) {
+        for (const items of [source.待修部位?.材料,source.晋升材料]) {
+          if (Array.isArray(items)) for (const m of items) if (m?.名称) tracked.add(m.名称);
+        }
+        if (source.晋升材料?.length && promotionPills[source.帝灵修为]) tracked.add(promotionPills[source.帝灵修为]);
+      }
+      for (const name of tracked) compare(name,bagCount(view.before,name),bagCount(view.data,name));
+    }
+    const feedback = workFeedback(view);
+    if (feedback && ['已修成','已撤回','已中断'].includes(feedback.状态)) {
+      list.unshift({label:'修补结算',from:null,to:[feedback.部位,feedback.状态,feedback.原因].filter(Boolean).join(' · ')});
+    }
+    if (!list.length && !feedback && view.currentRecord?.本轮变更 === true) {
+      const latest = view.details.记载.at(-1);
+      list.push({label:'帝兵记录',from:null,to:latest ? latest.标题 + ' · ' + latest.结果 : '已更新'});
+    }
+    return list;
+  }
+
+  function messageStamp(text) {
+    let hash = 2166136261;
+    for (let i=0;i<text.length;i++) hash = Math.imul(hash ^ text.charCodeAt(i),16777619);
+    return text.length + '-' + (hash>>>0).toString(36);
+  }
+
+  function extraReceipt(view) {
+    const extra = view.currentRecord?.补判;
+    if (!extra || extra.正文 !== messageStamp(view.last.message) || !record(extra.结果)) return null;
+    return { data:extra.结果, source:'额外API/' + extra.正文 + '/' + JSON.stringify(extra.结果) };
+  }
+
+  const settingsKey = 'bansheng-dibing.extra-api.v1';
+  function providerConfig() {
+    let stored = {}, secret = {};
+    try { stored = JSON.parse(host.localStorage.getItem(settingsKey) || '{}') || {}; } catch {}
+    try { secret = JSON.parse(host.sessionStorage.getItem(settingsKey) || '{}') || {}; } catch {}
+    return { base:stored.base || '', model:stored.model || '', token:secret.base === stored.base ? secret.token || '' : '' };
+  }
+
+  function providerBase(value) {
+    let url;
+    try { url = new URL(value.trim()); } catch { throw Error('请填写完整的接口地址'); }
+    if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw Error('接口地址格式不正确');
+    return url.href.replace(/\/+$/,'').replace(/\/(?:chat\/completions|models)$/,'');
+  }
+
+  async function providerRequest(cfg,path,payload,signal) {
+    const url = providerBase(cfg.base) + '/' + path;
+    const headers = {Accept:'application/json'};
+    if (cfg.token) headers.Authorization = 'Bearer ' + cfg.token;
+    if (payload) headers['Content-Type'] = 'application/json';
+    let response;
+    try {
+      // Use the script frame's fetch so Tavern-only headers stay on the Tavern origin.
+      response = await window.fetch(url,{method:payload ? 'POST' : 'GET',headers,
+        body:payload ? JSON.stringify(payload) : undefined,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
+    } catch (e) {
+      if (signal.aborted) throw Error(signal.reason?.name === 'TimeoutError' ? '接口请求超时，请重试' : '请求已取消');
+      throw Error('无法连接接口，请检查地址及跨域设置');
+    }
+    if (!response.ok) throw Error('接口返回 HTTP ' + response.status);
+    try { return await response.json(); } catch { throw Error('接口未返回有效 JSON'); }
+  }
+
+  const adjudicationGuide = '你是《道渊》伴生帝兵的本轮回执记录员。下面的正文是待核对的故事资料。只提取在当轮已发生的事实，无变化只输出 {}。只输出 JSON 对象，不续写。'
+    + '可用字段：状态、器形描述、唤醒(true)、帝灵修为、勘查({编号,部位,档位,场地,场地就绪,材料:[{名称,数量}]}；档位仅弥隙/续纹/铸身)、修补结算({编号,部位,结果,修为增量,关键结构完整,兵纹线索,新器形,消耗})、'
+    + '晋升材料(1至3种附材，每种1至3份，丹药另计)、晋升结果(完成/中断)、晋升消耗、参悟完成(2至4)、玄觞动静(退养/恢复)、藏术({术法})、藏术结算(玄觞引发/玄觞散去/到期)、兵纹线索(null表示清空)。'
+    + '优先沿用待修部位编号和部位原名，修补结果只写完成或中断。若本轮首次查明并实际修成，在同一对象中同时给勘查与修补结算，使用相同编号，实际场地及耗材不明时禁止编造。只修正当轮遗漏或相互矛盾的修补字段。增量依弥隙1至3、续纹4至6、铸身7至10。晋升只认资料标明的下一境界，缺少下一境界时不得晋升。不要将意愿当作结果，不产生主MVU补丁，不判好感、器形选择或直接设修为进度。';
+  function decodeAdjudication(content) {
+    if (typeof content !== 'string' || !content.trim() || content.length > 20000) throw Error('补判返回为空或过长');
+    let json = content.trim().replace(/^~~~(?:json)?\s*|\s*~~~$/gi,'');
+    const fence = String.fromCharCode(96).repeat(3);
+    if (json.startsWith(fence) && json.endsWith(fence)) json = json.slice(3,-3).trim().replace(/^json\s*/i,'');
+    let result;
+    try { result = parseBlock(json,stateTag)?.data ?? JSON.parse(json); } catch { throw Error('补判返回不是有效 JSON'); }
+    const allowed = ['状态','器形描述','唤醒','帝灵修为','勘查','修补结算','晋升材料','晋升结果','晋升消耗','参悟完成','玄觞动静','藏术','藏术结算','兵纹线索'];
+    if (!record(result) || Object.keys(result).some(k => !allowed.includes(k))) throw Error('补判返回了不支持的变量');
+    const invalid = (own(result,'勘查') && result.勘查 !== null && !repairPlan(result.勘查))
+      || (own(result,'晋升材料') && !promotionMaterials(result.晋升材料).length)
+      || (own(result,'帝灵修为') && !spiritRealms.slice(1).includes(result.帝灵修为))
+      || (own(result,'修补结算') && (!(partKey(result.修补结算?.编号) || partKey(result.修补结算?.部位)) || !['完成','中断'].includes(result.修补结算?.结果)))
+      || (own(result,'晋升结果') && !['完成','中断'].includes(result.晋升结果))
+      || (own(result,'唤醒') && typeof result.唤醒 !== 'boolean')
+      || (own(result,'状态') && !short(result.状态,28))
+      || (own(result,'器形描述') && !short(result.器形描述,1800))
+      || (own(result,'参悟完成') && ![2,3,4].includes(result.参悟完成))
+      || (own(result,'玄觞动静') && !['退养','恢复'].includes(result.玄觞动静))
+      || (own(result,'藏术') && !normalizeStoredSpell(result.藏术))
+      || (own(result,'藏术结算') && !['玄觞引发','玄觞散去','到期'].includes(result.藏术结算))
+      || (own(result,'兵纹线索') && result.兵纹线索 !== null && !short(result.兵纹线索,150));
+    if (invalid) throw Error('补判回执字段格式不正确');
+    return result;
+  }
+
+  function reviewBlock(view) {
+    if (!view || view.mvuPending || busy()) return '等待本轮同步';
+    if (!view.details.器形) return '尚未定形';
+    const work = workFeedback(view);
+    if (work?.状态 === '待补判') return '';
+    if (work?.状态 === '待核销') return '待核对耗材';
+    if (extraReceipt(view)) return receiptFor(view)?.source === view.currentRecord?.回执 ? '本轮已补判' : '补判待结算';
+    if (readStoryReceipt(view.last.message) || work?.状态 === '已修成') return '已有剧情回执';
+    return '';
+  }
+
+  function reviewContext(view) {
+    const d = view.details;
+    const receipt = readStoryReceipt(view.last.message)?.data;
+    const plan = d.待修部位;
+    const costs = plan?.材料.map(({名称,数量}) => ({
+      名称,数量,修补前:bagCount(view.before,名称),当前:bagCount(view.data,名称)
+    }));
+    return {
+      ...promotionContext(view),
+      器形:d.器形,器形描述:d.器形描述,状态:d.状态,帝灵修为:d.帝灵修为,修为进度:d.修为进度,
+      待修部位:plan,耗材核对:costs,已参悟诀段:d.已参悟诀段,藏术:d.藏术,
+      待补判:view.currentRecord?.本轮修补?.原因,原修补结算:receipt?.修补结算,
+      玩家行动:view.actionText.slice(-1200),本轮正文:storyText(view.last.message).slice(-14000)
+    };
+  }
+
+  async function adjudicate(view,cfg,signal) {
+    const evidence = reviewContext(view);
+    if (!evidence.本轮正文) throw Error('本轮没有可补判的正文');
+    const reply = await providerRequest(cfg,'chat/completions',{model:cfg.model,stream:false,temperature:0,messages:[
+      {role:'system',content:adjudicationGuide},{role:'user',content:JSON.stringify(evidence)}]},signal);
+    const result = decodeAdjudication(reply?.choices?.[0]?.message?.content);
+    return enqueue(async () => {
+      const fresh = read();
+      if (signal.aborted || disposed || fresh?.branch !== view.branch) throw Error('楼层已切换，补判已取消');
+      const blocked = reviewBlock(fresh);
+      if (blocked) throw Error(blocked);
+      let patch = result;
+      if (fresh.currentRecord?.本轮修补?.状态 === '待补判') {
+        if (!result.修补结算 && !result.勘查) throw Error('本轮未查明修补结果，可重新补判');
+        patch = Object.fromEntries(Object.entries(result).filter(([field]) =>
+          ['修补结算','勘查','晋升材料'].includes(field)));
+      }
+      const supplement = {正文:messageStamp(fresh.last.message),结果:patch};
+      const saved = await saveRecord(fresh,{...fresh.details,补判:supplement});
+      if (!saved) throw Error('补判未能保存');
+      await refresh();
+      const final = read();
+      if (final?.branch !== view.branch) throw Error('楼层已切换');
+      if (!Object.keys(patch).length) return '补判完成 · 无变更';
+      return reviewBlock(final) || workFeedback(final)?.原因 || '本轮待补判';
+    });
+  }
+
+  let popup;
+  function closePopup() {
+    if (!popup) return;
+    const old = popup;
+    popup = null;
+    old.request?.abort();
+    if (old.dialog.open) old.dialog.close();
+    old.mount.remove();
+  }
+  function popupPanel(title,style) {
+    closePopup();
+    const mount = el('div');
+    mount.dataset.dibingDialogs = '';
+    mount.style.display = 'contents';
+    doc.body.append(mount);
+    const root = mount.attachShadow({mode:'open'});
+    attachStyles(root);
+    const dialog = named('dialog','detail-box sheet ' + style);
+    dialog.setAttribute('aria-label',title);
+    const heading = named('header','detail-head');
+    const label = el('h2',title);
+    label.prepend(icon(style === 'detail-api' ? 'gear' : 'pulse'));
+    const close = button('关闭',closePopup);
+    heading.append(label,close);
+    dialog.append(ornament('ruyi nw'),ornament('ruyi se'),heading);
+    root.append(dialog);
+    const p = {mount,dialog,request:null};
+    popup = p;
+    dialog.addEventListener('close',() => {if (popup === p) closePopup();});
+    dialog.addEventListener('click',e => {if(e.target === dialog) {
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) closePopup();
+    }});
+    dialog.showModal();
+    return p;
+  }
+
+  async function withRequest(p,controls,status,work) {
+    if (p.request) return;
+    const controller = new host.AbortController();
+    p.request = controller;
+    p.dialog.dataset.loading = '';
+    const previous = controls.map(control=>control.disabled);
+    controls.forEach(control=>{control.disabled=true;});
+    const timeout = host.setTimeout(()=>controller.abort(new host.DOMException('timeout','TimeoutError')),45000);
+    try { await work(controller.signal); }
+    catch (error) { if (popup===p) status.textContent=error.message || '请求失败'; }
+    finally {
+      host.clearTimeout(timeout);p.request=null;
+      delete p.dialog.dataset.loading;
+      controls.forEach((control,i)=>{control.disabled=previous[i];});
+    }
+  }
+  function showSettings() {
+    const p = popupPanel('帝兵设置','detail-api');
+    p.dialog.append(motionControl());
+    const title = named('h3','api-title','独立 API');
+    title.prepend(icon('plug'));
+    p.dialog.append(title);
+    appendApiSettings(p);
+  }
+  function appendApiSettings(p) {
+    const cfg = providerConfig();
+    function input(labelText,type,value,placeholder) {
+      const label = named('label','field',labelText);
+      const entry = el('input');entry.className='preview-input';entry.type=type;entry.value=value;entry.placeholder=placeholder;
+      entry.autocomplete='off';entry.spellcheck=false;label.append(entry);p.dialog.append(label);return entry;
+    }
+    const base=input('接口地址','url',cfg.base,'https://…/v1');
+    const secret=input('API 密钥','password',cfg.token,'输入密钥');
+    const model=input('模型','text',cfg.model,'选择或输入模型');
+    const options=el('datalist');options.id='dibing-extra-models';model.setAttribute('list',options.id);
+    let inheritedToken=Boolean(cfg.token);
+    secret.addEventListener('input',()=>{inheritedToken=false;});
+    base.addEventListener('input',()=>{if(inheritedToken && base.value.trim().replace(/\/+$/,'')!==cfg.base){secret.value='';inheritedToken=false;}});
+    const status = named('p','feedback',cfg.base ? '已配置' : '未配置');status.setAttribute('role','status');
+    const footer=named('footer','detail-actions');
+    const values=()=>({base:providerBase(base.value),token:secret.value.trim(),model:model.value.trim()});
+    const test=button('测试连接',()=>withRequest(p,[test,save,base,secret,model],status,async signal=>{
+      status.textContent='正在连接…';
+      const data=await providerRequest(values(),'models',null,signal);
+      if (!Array.isArray(data?.data)) throw Error('接口未返回模型列表');
+      const ids=data.data.map(m=>typeof m?.id === 'string' ? m.id : '').filter(Boolean);
+      options.replaceChildren(...ids.map(id=>{const o=el('option');o.value=id;return o;}));
+      if (!model.value.trim() && ids.length) model.value=ids[0];
+      status.textContent='连接成功 · '+ids.length+' 个模型';
+    }));
+    const save=button('保存配置',()=>{
+      try {
+        const next=values();if (!next.model) throw Error('请填写模型');
+        if(next.token) host.sessionStorage.setItem(settingsKey,JSON.stringify({base:next.base,token:next.token}));
+        else host.sessionStorage.removeItem(settingsKey);
+        host.localStorage.setItem(settingsKey,JSON.stringify({base:next.base,model:next.model}));
+        status.textContent='配置已保存';
+      } catch(e){status.textContent=e.message || '配置未能保存';}
+    });save.className='primary';
+    footer.append(test,save);p.dialog.append(options,status,footer);
+  }
+  function showChanges(message='') {
+    const view=read(); if(!view)return;
+    const p=popupPanel('变量更新','detail-change');
+    p.branch=view.branch;
+    const changes=roundChanges(view);
+    const state=named('p','feedback',view.mvuPending ? '变量同步中' : changes.length ? '本轮 · '+changes.length+' 项' : '本轮未更新');
+    const work = workFeedback(view);
+    if (work) p.dialog.append(workNotice(work));
+    p.dialog.append(state);
+    for(const {label,from,to} of changes) {
+      const row=named('div','diff');
+      const title=named('div','diff-cap',label);
+      if(typeof from==='number' && typeof to==='number')title.append(named('span','delta',(to-from>0?'+':'')+(to-from)));
+      const nums=named('div','diff-nums');
+      if(from !== null)nums.append(named('span','before',String(from)),icon('right'));
+      nums.append(el('span',String(to)));row.append(title,nums);p.dialog.append(row);
+    }
+    const footer=named('footer','detail-actions'),status=named('p','feedback');
+    status.setAttribute('role','status');
+    const blocked=reviewBlock(view);status.textContent=message || blocked;
+    const run=button('补判本轮',()=>{
+      const latest=read();
+      if(latest?.branch!==view.branch){status.textContent='楼层已切换，请重新打开';return;}
+      const reason=reviewBlock(latest);if(reason){status.textContent=reason;return;}
+      const cfg=providerConfig();if(!cfg.base || !cfg.model){status.textContent='请先配置独立 API';return;}
+      return withRequest(p,[run],status,async signal=>{
+        status.textContent='正在补判…';
+        const result=await adjudicate(latest,cfg,signal);
+        if(popup===p)showChanges(result);
+      });
+    },Boolean(blocked));run.className='primary';
+    footer.append(button('设置',showSettings),run);p.dialog.append(status,footer);
+  }
+
+  function techniqueProgress(view) {
+    const entry = view.data.stat_data.主角.功法?.[techniqueName];
+    if (!record(entry)) return null;
+    const proficiency = entry.熟练度;
+    return {
+      level: plain(entry.境界),
+      proficiency: Number.isFinite(proficiency) && proficiency >= 0 && proficiency <= 100 ? proficiency : null,
+    };
+  }
+
+  function techniquePanel(view, locked, ui) {
+    const progress = techniqueProgress(view);
+    const learned = techniqueLevel(view.data);
+    const studied = Math.max(learned, view.details.已参悟诀段);
+    const revealed = Math.max(studied, unlockedChapters(view.details.帝灵修为));
+    const panel = el('section');
+    panel.className = 'manual';
+    panel.tabIndex = 0;
+    const header = el('header');
+    const heading = el('div');
+    heading.className = 'manual-heading';
+    const type = el('span', '天阶 · 无属性辅助');
+    type.className = 'manual-type';
+    heading.append(el('h3', techniqueName), type);
+    const status = progress ? [progress.level || '已获得',
+      progress.proficiency === null ? '' : '熟练度 ' + progress.proficiency].filter(Boolean).join(' · ') : '未获得';
+    const badge = el('span', status);
+    badge.className = 'manual-state';
+    header.append(heading, badge);
+    const chapters = el('ol');
+    chapters.className = 'manual-chapters';
+    const disclosures = [];
+    function paintDisclosures() {
+      for (const { number, control, detail } of disclosures) {
+        const open = ui.openChapter === number;
+        control.setAttribute('aria-expanded', String(open));
+        detail.hidden = !open;
+      }
+    }
+    for (const [index, { level, title, threshold, unlock, summary, effect }] of techniqueChapters.entries()) {
+      const number = index + 1;
+      const item = el('li');
+      if (level === progress?.level) item.setAttribute('aria-current', 'step');
+      const label = el('div', level);
+      label.className = 'manual-level';
+      const chapter = el('div');
+      const chapterHeader = el('header');
+      const titleHeading = el('h4');
+      const control = button(title, () => {
+        ui.openChapter = ui.openChapter === number ? 0 : number;
+        paintDisclosures();
+      });
+      control.className = 'manual-title';
+      const detail = el('div');
+      detail.id = 'dibing-manual-detail-' + number;
+      detail.className = 'manual-detail';
+      const condition = el('p', unlock);
+      condition.className = 'manual-unlock';
+      detail.append(condition, el('p', effect));
+      control.setAttribute('aria-controls', detail.id);
+      titleHeading.append(control);
+      disclosures.push({ number, control, detail });
+      const result = el('div');
+      result.className = 'manual-result';
+      if (studyAllowed(view, number)) {
+        const text = '参悟《帝玄归元诀》' + chapterNames[index];
+        const study = armoryButton('参悟', () => selectAction(view, actionLine(text), (fresh) =>
+          studyAllowed(fresh, number)), locked, true);
+        study.setAttribute('aria-label', '参悟' + title);
+        result.append(study);
+      } else {
+        const labelText = number <= learned ? '已修成' : number <= studied ? '待修习' :
+          number <= revealed ? '待参悟' : index === 0 ? '初醒传授' : threshold + '显现';
+        result.append(el('span', labelText));
+      }
+      chapterHeader.append(titleHeading, result);
+      chapter.append(chapterHeader, el('p', summary), detail);
+      item.append(label, chapter);
+      chapters.append(item);
+    }
+    panel.append(header, chapters);
+    paintDisclosures();
+    const spell = view.details.藏术;
+    if (spell && !storedSpellExpired(spell, view.data)) {
+      const recorded = el('p', '藏术 · ' + spell.术法);
+      recorded.className = 'manual-result manual-spell';
+      panel.append(recorded);
+    }
+    return panel;
+  }
+
+  function overview(title, status, description) {
+    const panel = el('section');
+    const header = el('header');
+    header.append(el('h3', title));
+    if (status) {
+      const badge = el('span', status);
+      badge.className = 'status';
+      header.append(badge);
+    }
+    panel.append(header);
+    if (description) panel.append(el('p', description));
+    return panel;
+  }
+
+  function named(tag, className, text) {
+    const node = el(tag, text);
+    node.className = className;
+    return node;
+  }
+
+  function icon(id, className = 'icon') {
+    const node = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const [box, paths] = iconPaths[id];
+    node.setAttribute('viewBox', box);
+    node.setAttribute('class', className);
+    node.setAttribute('aria-hidden', 'true');
+    node.innerHTML = paths;
+    return node;
+  }
+
+  function ornament(name) {
+    const node = named('i', 'applique ' + name);
+    node.setAttribute('aria-hidden', 'true');
+    return node;
+  }
+
+  function artworkFor(shape) {
+    const forms = {剑:'sword',刀:'dao',枪:'spear',戟:'halberd'};
+    return own(forms,shape) ? forms[shape] : 'mist';
+  }
+
+  function weaponPanel(view, form, locked, selectTab) {
+    const { details, item } = view;
+    const panel = named('section', 'hero');
+    const shape = details.器形;
+    panel.dataset.art = artworkFor(shape);
+    panel.append(named('div','hero-art'), named('div','hero-shade'), emberField(), named('div','hero-line'));
+    for (const corner of ['nw','ne','sw','se']) panel.append(ornament('ruyi ' + corner));
+    panel.append(named('div','weapon-type', '器形 · ' + (shape || '未定')));
+    const interior = named('div','weapon-interior');
+    const copy = named('div','hero-copy');
+    const title = named('div','title-line');
+    const damage = short(details.状态,28);
+    const shapeTitle = panel.dataset.art !== 'mist' && damage === '残缺' ? '残' + shape : shape;
+    title.append(named('h2','weapon-title',shapeTitle || (form ? '兵形初现' : '伴生帝兵')));
+    if (damage) title.append(named('span',damage.length > 3 ? 'seal long-seal' : 'seal',damage));
+    copy.append(title);
+    const desc = plain(details.器形描述) || plain(item.描述);
+    if (desc) {
+      const note = named('p','weapon-note',desc);
+      note.tabIndex = 0;
+      copy.append(note);
+    }
+    interior.append(copy);
+    const actions = named('div','actions hero-actions');
+    if (form) {
+      const controls = named('div','form-area');
+      for (const child of [...form.children]) if (child.tagName !== 'HEADER') controls.append(child);
+      interior.append(controls);
+    } else if (shape) {
+      if (!details.帝灵修为) {
+        actions.append(armoryButton('唤醒玄觞', () => selectAction(view, actionLine('唤醒玄觞'), fresh =>
+          Boolean(fresh.details.器形 && !fresh.details.帝灵修为)), locked, true));
+        if (!details.唤醒暂缓) actions.append(armoryButton('暂且收起', () => enqueue(async () => {
+          const fresh = read();
+          if (busy() || fresh?.branch !== view.branch || fresh.mvuPending || fresh.details.帝灵修为) return;
+          const saved = await saveRecord(fresh,{...fresh.details,唤醒暂缓:true,本轮变更:true});
+          if (saved && presentation?.chatKey === saved.chatKey) {
+            presentation.collapsed = true;
+            render(saved);
+          }
+        }), locked));
+      } else {
+        const repair = armoryButton('修补帝兵', () => selectTab('repair'), false, true);
+        repair.append(icon('right'));
+        actions.append(repair);
+      }
+      interior.append(actions);
+    }
+    panel.append(interior);
+    return panel;
+  }
+
+  function workFeedback(view) {
+    const bill = view.details.待核销;
+    if (!bill) return view.currentRecord?.本轮修补 || null;
+    const missing = unpaidMaterials(bill,view.data);
+    return {状态:'待核销',部位:bill.工单.部位,档位:bill.工单.档位,
+      原因:missing.length ? missing.map(m => m.名称 + ' ×' + m.数量).join('、') : '待确认扣料归属'};
+  }
+
+  function workNotice(feedback) {
+    const block = named('div','work-notice');
+    block.setAttribute('role','status');
+    block.dataset.stage = feedback.状态;
+    const done = feedback.状态 === '已修成';
+    const pending = feedback.状态 === '待核销';
+    const title = done ? feedback.档位 + '已成' : pending ? '耗材待核销' :
+      feedback.状态 === '待补判' ? '本轮待补判' : '修补' + feedback.状态;
+    const heading = el('strong',title);
+    heading.prepend(named('i','small-gem'));
+    block.append(heading,el('span',[feedback.部位,feedback.原因].filter(Boolean).join(' · ')));
+    return block;
+  }
+
+  function billActions(view,locked) {
+    const actions = named('div','actions');
+    const part = view.details.待核销.工单;
+    const active = fresh => fresh.details.待核销?.工单.编号 === part.编号;
+    actions.append(armoryButton('核对耗材', () => selectAction(view,
+      actionLine('核对耗材') + '核对「' + part.部位 + '」上次实际用掉的材料，只补记尚未入账的消耗。',active),locked,true));
+    actions.append(armoryButton('撤回核销', () => selectAction(view,
+      actionLine('撤回核销') + '重新核实「' + part.部位 + '」，若上次未修成，撤回这笔待核销记录。',active),locked));
+    return actions;
+  }
+
+  function billSummary(view) {
+    const bill = view.details.待核销;
+    const plan = bill.工单;
+    const missing = unpaidMaterials(bill,view.data);
+    const section = named('section','work-inspection');
+    const header = el('header');
+    header.append(named('span','work-tier',plan.档位),el('h4',plan.部位));
+    section.append(header);
+    const list = named('ul','armory-checks');
+    for (const material of plan.材料) {
+      const balance = missing.find(entry => entry.名称 === material.名称)?.数量 || 0;
+      const row = el('li');
+      const value = named('span','owned-count','已扣 ' + (material.数量 - balance) + ' / ' + material.数量);
+      value.dataset.ready = String(balance === 0);
+      row.append(el('span',material.名称),value);
+      list.append(row);
+    }
+    section.append(list);
+    return section;
+  }
+
+  function inspectionCard(plan,data) {
+    const body = named('section','work-inspection');
+    const heading = el('header');
+    const tier = named('span','work-tier',plan.档位);
+    heading.append(tier,el('h4',plan.部位));
+    const requirement = named('ul','armory-checks');
+    const site = el('li');
+    const ready = siteReady(data,plan);
+    const label = named('span','owned-count',ready ? '场地就绪' : '场地待备');
+    label.dataset.ready=String(ready);
+    site.append(el('span',plan.场地),label);
+    requirement.append(...plan.材料.map(material => materialRow(data,material)),site);
+    body.append(heading,requirement);
+    return body;
+  }
+
+  function repairActions(view, locked, actions) {
+    const plan = view.details.待修部位;
+    const ready = repairReady(view.data,plan);
+    const canWork = fresh => !fresh.details.待核销 && fresh.details.待修部位?.编号 === plan.编号 &&
+      repairReady(fresh.data,fresh.details.待修部位);
+    const repairLine = actionLine(plan.档位) + '我要修补「' + plan.部位 + '」。';
+    actions.append(armoryButton(plan.档位,() => selectAction(view,repairLine,canWork),locked || !ready,true));
+    if (plan.档位 !== '铸身') return null;
+    const shapes = el('div');
+    shapes.hidden = true;
+    const shapeActions = named('div','actions');
+    const feedback = named('span','status');
+    feedback.setAttribute('role','status');
+    const reform = armoryButton('重选器形',() => {
+      shapes.hidden = !shapes.hidden;
+      reform.setAttribute('aria-expanded',String(!shapes.hidden));
+      if (!shapes.hidden) shapeActions.querySelector('button')?.focus();
+    },locked || !ready);
+    reform.setAttribute('aria-expanded','false');
+    actions.append(reform);
+    formButtons(shapeActions,shapes,view,locked || !ready,feedback,value => {
+      const selected = selectAction(view,changeFormLine(value),canWork);
+      if (selected) {
+        shapes.hidden = true;
+        reform.setAttribute('aria-expanded','false');
+      }
+      return selected;
+    });
+    shapes.append(feedback);
+    return shapes;
+  }
+
+  function repairPanel(view,event,eventCard,locked) {
+    const {details,data} = view;
+    const plan = details.待修部位;
+    const feedback = workFeedback(view);
+    const panel = overview('帝兵修补',short(details.状态,28),'');
+    panel.classList.add('work-panel');
+    panel.dataset.art = artworkFor(details.器形);
+    const background = named('div','hero-art work-art');
+    background.setAttribute('aria-hidden','true');
+    panel.prepend(background);
+    if (details.待核销) {
+      panel.querySelector('header .status')?.remove();
+      panel.querySelector('header').append(named('span','status','耗材待核销'));
+      panel.append(billSummary(view),billActions(view,locked));
+    } else {
+      if (feedback) panel.append(workNotice(feedback));
+      const actions = named('div','actions');
+      if (details.器形) actions.append(armoryButton('探查裂痕', () => selectAction(view,actionLine('探查裂痕'),
+        fresh => Boolean(fresh.details.器形 && !fresh.details.待核销)),locked));
+      if (feedback?.状态 === '待补判') {
+        actions.append(armoryButton('查看补判',() => showChanges(),locked,true));
+      }
+      if (plan) {
+        panel.append(inspectionCard(plan,data));
+        const shapes = repairActions(view,locked,actions);
+        panel.append(actions);
+        if (shapes) panel.append(shapes);
+      } else {
+        const newest = details.记载.findLast(entry => own(repairRanges,entry.标题));
+        if (newest && !feedback) panel.append(named('p','work-last',newest.结果));
+        if (!newest && !feedback && details.器形) panel.append(named('p','work-last','残纹未明'));
+        panel.append(actions);
+      }
+    }
+    if (details.兵纹线索) panel.append(el('p',details.兵纹线索),armoryButton('循纹查探',
+      () => selectAction(view,actionLine('循纹查探'),fresh => Boolean(fresh.details.兵纹线索)),locked));
+    if (event && !event.form && eventCard) panel.append(eventCard);
+    return panel;
+  }
+
+  function logPanel(view) {
+    const {details} = view;
+    const count = details.已修部位.length;
+    const panel = overview('帝兵记载',count ? '已修 ' + count + ' 处' : '','');
+    const feedback = workFeedback(view);
+    if (feedback && ['待核销','待补判'].includes(feedback.状态)) panel.append(workNotice(feedback));
+    const list = named('ol','armory-log');
+    for (const {标题,结果} of [...details.记载].reverse()) {
+      const row = el('li');
+      const title = el('strong',标题);
+      const gain = 结果.match(/ · (修为 \+\d+)$/u);
+      row.append(title,el('p',gain ? 结果.slice(0,gain.index) : 结果));
+      if (gain) row.append(named('span','work-gain',gain[1]));
+      list.append(row);
+    }
+    if (!list.children.length) list.append(el('li','暂无记载'));
+    panel.append(list);
+    return panel;
+  }
+
+  function summaryCards(view, select) {
+    const lower = named('div', 'lower');
+    function card(style, label, glyph, tab) {
+      const tile = button('', () => select(tab));
+      tile.className = style;
+      tile.setAttribute('aria-label', label);
+      const heading = named('span', 'section-label', label);
+      heading.prepend(icon(glyph));
+      const arrow = named('span', 'section-open');
+      arrow.append(icon('cornerArrow'));
+      tile.append(heading, arrow);
+      lower.append(tile);
+      return tile;
+    }
+    const book = card('book','所修功法','book','technique');
+    const technique = techniqueLevel(view.data);
+    book.append(ornament('treasure-flower'),named('strong','book-title', techniqueName));
+    const line = named('span','book-line');
+    if (technique) {
+      line.append(named('span','step',techniqueChapters[technique-1].level),
+        el('span',techniqueChapters[technique-1].title));
+    } else line.append(el('span','未获得'));
+    book.append(line);
+    const journal = card('journal','最近记载','journal','record');
+    const log = view.details.记载.slice(-2).reverse();
+    if (!log.length) journal.append(named('span','journal-row','暂无记载'));
+    for (const {标题,结果} of log) {
+      const row = named('span','journal-row');
+      row.append(el('span',标题),el('small',结果));
+      journal.append(row);
+    }
+    return lower;
+  }
+
+  function armoryPanel(view, event, eventCard, locked, form, changes) {
+    const defaultTab = form ? 'weapon' : event ? 'repair' : 'weapon';
+    if (presentation?.chatKey !== view.chatKey) {
+      presentation = { chatKey:view.chatKey, tab:defaultTab, collapsed:false, meters:new Map() };
+    }
+    const ui = presentation;
+    const container = named('div','armory frame');
+    const edges = named('div','corners');
+    edges.setAttribute('aria-hidden','true');
+    edges.append(el('i'),el('i'),el('i'),el('i'));
+    const header = named('header','armory-header head');
+    const brand = named('div','brand');
+    brand.append(icon('mark','brand-mark'),el('h1',key));
+    const body = named('div','armory-body board');
+    body.id = 'dibing-body';
+    const panes = named('div','armory-panes');
+    const nav = named('div','armory-tabs main-nav');
+    nav.setAttribute('role','tablist');
+    nav.setAttribute('aria-label',key);
+    const fold = button('',() => setFolded(!ui.collapsed));
+    fold.className = 'armory-fold fold';
+    fold.setAttribute('aria-controls',body.id);
+    const round = button('',() => showChanges());
+    round.className = 'armory-round changes';
+    round.setAttribute('aria-haspopup','dialog');
+    const waiting = view.mvuPending || variableUpdate;
+    round.dataset.updated = String(!waiting && changes.length > 0);
+    const work = workFeedback(view);
+    const attention = ['待核销','待补判'].includes(work?.状态);
+    round.dataset.attention = String(attention);
+    const repairLabel = work?.状态 === '待核销' ? '耗材待核销' : '本轮待补判';
+    const indicator = waiting ? '变量同步中' : attention ? repairLabel : changes.length ? '本轮变量更新' : '本轮未更新';
+    round.append(icon('pulse'),el('span',indicator));
+    if (!waiting && changes.length) {
+      const count = el('strong',String(changes.length));
+      count.append(el('small','项'));
+      round.append(count);
+    }
+    const settingsButton = button('',showSettings);
+    settingsButton.setAttribute('aria-label','帝兵设置');
+    settingsButton.title = '帝兵设置';
+    settingsButton.className = 'api-launch';
+    settingsButton.setAttribute('aria-haspopup','dialog');
+    settingsButton.append(icon('gear'));
+    const actions = named('div','tools');
+    actions.append(settingsButton, fold);
+    header.append(brand,round,nav,actions);
+    const promotion = promotionNotice(view,locked);
+    let foldMotion;
+    function setFolded(folded, interactive = true) {
+      if (interactive && folded === ui.collapsed) return;
+      const animate = interactive && body.isConnected && motionAllowed();
+      const start = animate && !body.hidden
+        ? {height:body.getBoundingClientRect().height,opacity:Number(host.getComputedStyle(body).opacity)}
+        : {height:0,opacity:0};
+      foldMotion?.cancel();
+      foldMotion = null;
+      body.style.overflow = '';
+      ui.collapsed = folded;
+      container.dataset.folded = String(folded);
+      body.inert = folded;
+      fold.replaceChildren(icon(folded ? 'down' : 'up'));
+      fold.setAttribute('aria-expanded',String(!folded));
+      fold.setAttribute('aria-label',folded ? '展开伴生帝兵' : '收起伴生帝兵');
+      if (!animate) {
+        body.hidden = folded;
+        return;
+      }
+      body.hidden = false;
+      const end = folded ? {height:0,opacity:0} : {height:body.getBoundingClientRect().height,opacity:1};
+      body.style.overflow = 'hidden';
+      const animation = body.animate([
+        {height:start.height + 'px',opacity:start.opacity},
+        {height:end.height + 'px',opacity:end.opacity},
+      ],{duration:folded ? 210 : 300,easing:'cubic-bezier(.22,.72,.18,1)',fill:'both'});
+      foldMotion = animation;
+      animation.onfinish = () => {
+        if (foldMotion !== animation) return;
+        body.hidden = folded;
+        body.style.overflow = '';
+        foldMotion = null;
+        animation.cancel();
+      };
+    }
+    const tabs = [
+      ['weapon','帝兵',weaponPanel(view,form,locked,openTab)],
+      ['technique','功法',techniquePanel(view,locked,ui)],
+      ['repair','修补',repairPanel(view,event,eventCard,locked)],
+      ['record','记载',logPanel(view)]
+    ];
+    let tabMotion;
+    function openTab(id, interactive = true) {
+      const changed = ui.tab !== id;
+      ui.tab = id;
+      if (interactive) setFolded(false);
+      for (const [tabId,,panel,control] of tabs) {
+        const active = tabId === id;
+        panel.hidden = !active;
+        control.setAttribute('aria-selected',String(active));
+        control.classList.toggle('active',active);
+        control.tabIndex = active ? 0 : -1;
+        if (active && changed && interactive && motionAllowed()) {
+          tabMotion?.cancel();
+          tabMotion = panel.animate([
+            {opacity:.38,transform:'translateY(5px)'},
+            {opacity:1,transform:'translateY(0)'},
+          ],{duration:230,easing:'ease-out'});
+        }
+      }
+    }
+    for (const tab of tabs) {
+      const [id,label,panel] = tab;
+      const control = button(label,() => openTab(id));
+      control.className = 'nav-item';
+      control.append(el('i'));
+      control.dataset.pane = id;
+      control.setAttribute('role','tab');
+      control.id = 'dibing-tab-' + id;
+      panel.id = 'dibing-panel-' + id;
+      control.setAttribute('aria-controls',panel.id);
+      panel.setAttribute('role','tabpanel');
+      panel.setAttribute('aria-labelledby',control.id);
+      if (id !== 'weapon') panel.classList.add('reader');
+      tab.push(control);
+      nav.append(control);
+      panes.append(panel);
+    }
+    nav.addEventListener('keydown',e => {
+      const index = tabs.findIndex(tab => tab[3] === e.target);
+      if (index < 0 || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      const target = tabs[(index+(e.key === 'ArrowLeft' ? 3 : 1))%4];
+      openTab(target[0]);
+      target[3].focus();
+    });
+    openTab(ui.tab,false);
+    setFolded(ui.collapsed,false);
+    body.append(panes,spiritPanel(view,promotion,ui),summaryCards(view,openTab));
+    container.append(edges,header);
+    if (promotion) container.append(promotion);
+    container.append(body);
+    return container;
+  }
+
+  function spiritPanel(view, promotion, ui) {
+    const {details} = view;
+    const realm = details.帝灵修为;
+    const aside = named('aside','spirit');
+    const photo = portraitFrame();
+    photo.className = 'portrait';
+    const awake = named('span','awake',realm ? (details.休养中 ? '休养中' : '已苏醒') : '沉寂');
+    awake.prepend(named('i','small-gem'));
+    const name = named('div','spirit-title');
+    name.append(named('span','identity','帝灵'),el('h2','玄觞'));
+    photo.append(awake,named('i','name-thread'),ornament('moon-butterfly'),name);
+    const stats = named('div','spirit-stats');
+    function meter(value,label,glyph) {
+      const box = el('div');
+      const info = named('div','measure');
+      const caption = named('span','measure-label',label);
+      caption.prepend(icon(glyph));
+      const num = named('span','num',String(value));
+      num.append(el('i',' / 100'));
+      info.append(caption,num);
+      const track = named('div','track');
+      track.setAttribute('role','progressbar');
+      track.setAttribute('aria-label',label === '修为' ? '玄觞修为' : '玄觞好感');
+      track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(value));
+      const fill = el('span');fill.style.width = value + '%'; track.append(fill);
+      const previous = ui.meters.get(label) ?? 0;
+      ui.meters.set(label,value);
+      if (previous !== value && !ui.collapsed && motionAllowed()) {
+        fill.animate([{width:previous + '%'},{width:value + '%'}],{duration:520,easing:'cubic-bezier(.23,.74,.2,1)'});
+      }
+      box.append(info,track);
+      return box;
+    }
+    const cult = named('div','cult');
+    const power = meter(details.修为进度,'修为','sun');
+    const destination = named('div','realm',realm || '未苏醒');
+    const pending = promotion?.querySelector('.cultivation-pending');
+    if (pending) {
+      destination.append(icon('right'),el('span', nextRealm(realm,view.data)));
+      const rise = button('待晋升',() => pending.click());
+      rise.className = 'ascend';
+      rise.prepend(icon('ascend'));
+      rise.setAttribute('aria-haspopup','dialog');
+      cult.append(power,rise);
+    } else {
+      cult.classList.add('solo');
+      cult.append(power);
+    }
+    power.append(destination);
+    if (realm && realmAbilities[realm]) power.append(named('div', 'ability-note', realmAbilities[realm]));
+    stats.append(cult);
+    if (realm && view.affection !== null) {
+      const affection = meter(view.affection,'好感度','flower');
+      affection.className = 'affinity';
+      stats.append(affection);
+    }
+    aside.append(photo,stats);
+    return aside;
+  }
+
+  function portraitFrame() {
+    const frame = el('div');
+    const dialog = el('dialog');
+    dialog.className = 'portrait-dialog';
+    dialog.setAttribute('aria-label', '玄觞立绘大图');
+    dialog.id = 'dibing-portrait';
+    const thumb = button('', () => {
+      if (!fullImage.src) fullImage.src = portrait;
+      dialog.showModal();
+    });
+    thumb.className = 'portrait-thumb';
+    thumb.setAttribute('aria-label', '查看玄觞大图');
+    thumb.setAttribute('aria-haspopup', 'dialog');
+    thumb.setAttribute('aria-controls', dialog.id);
+    const full = button('', () => dialog.close());
+    full.className = 'portrait-full';
+    full.setAttribute('aria-label', '还原玄觞立绘');
+    const preview = el('img');
+    const fullImage = el('img');
+    for (const image of [preview, fullImage]) {
+      image.alt = '玄觞月下托蝶';
+      image.width = 1024;
+      image.height = 1536;
+      image.draggable = false;
+      image.referrerPolicy = 'no-referrer';
+      image.addEventListener('error',() => {
+        image.src = assetFallback + 'portrait.webp';
+      },{once:true});
+    }
+    preview.src = portrait;
+    thumb.append(preview);
+    full.append(fullImage);
+    dialog.append(full);
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { if (thumb.isConnected) thumb.focus({ preventScroll: true }); });
+    frame.append(thumb, dialog);
+    return frame;
+  }
+
+  const promotionAllowed = (view) => Boolean(view.details.晋升材料.length &&
+    canAscendFrom(view.details.帝灵修为, view.data) && view.details.修为进度 === 100 &&
+    hasMaterials(view.data, promotionNeeds(view.details)));
+
+
+
+  function promotionNotice(view, locked) {
+    const { details, data: snapshot, currentRecord } = view;
+    const realm = details.帝灵修为;
+    const notice = el('div');
+    notice.className = 'armory-promotion';
+    const completed = currentRecord?.本轮晋升;
+    if (completed?.新境界 === realm && spiritRealms.indexOf(completed.原境界) > 0 &&
+        spiritRealms.indexOf(realm) === spiritRealms.indexOf(completed.原境界) + 1) {
+      const result = el('div');
+      result.className = 'promotion-result';
+      result.setAttribute('role', 'status');
+      result.append(el('strong', '玄觞晋升成功'), el('span', completed.原境界 + ' → ' + realm));
+      notice.append(result);
+      return notice;
+    }
+    const target = nextRealm(realm,snapshot);
+    if (details.修为进度 !== 100 || !target) return null;
+    const ready = promotionAllowed(view);
+    const transition = realm + ' → ' + target;
+    const materials = !details.晋升材料.length ? '附材待定' : ready ? '材料齐备' : '材料未齐';
+    const dialog = el('dialog');
+    dialog.className = 'promotion';
+    dialog.setAttribute('aria-label', '晋升材料');
+    dialog.id = 'dibing-promotion';
+    const pending = button('', () => { if (!dialog.open) dialog.showModal(); });
+    pending.className = 'cultivation-pending';
+    pending.dataset.ready = String(ready);
+    pending.setAttribute('aria-haspopup', 'dialog');
+    pending.setAttribute('aria-controls', dialog.id);
+    pending.append(el('strong', '玄觞待晋升'), el('span', transition + ' · ' + materials));
+
+    const title = el('header');
+    const destination = el('span', transition);
+    destination.className = 'promotion-target';
+    title.append(el('h4', '晋升材料'), destination);
+    const legend = el('span', '已有 / 所需');
+    legend.className = 'promotion-target';
+    const list = el('ul');
+    for (const material of promotionNeeds(details)) {
+      const row = materialRow(snapshot, material);
+      if (material.名称 === promotionPills[realm]) row.classList.add('is-pill');
+      list.append(row);
+    }
+    if (!details.晋升材料.length) list.append(el('li', '附材待定'));
+    const footer = el('footer');
+    footer.append(button('关闭', () => dialog.close()));
+    let launched = false;
+    if (ready) {
+      footer.append(armoryButton('尝试晋升', () => {
+        if (busy()) return;
+        const fresh = read();
+        if (fresh?.branch !== view.branch || fresh.mvuPending || !promotionAllowed(fresh)) return;
+        dialog.close();
+        launched = selectAction(view, actionLine('尝试晋升'), promotionAllowed);
+      }, locked, true));
+    }
+    dialog.append(title, legend, list, footer);
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { if (!launched && pending.isConnected) pending.focus({ preventScroll: true }); });
+    notice.append(pending, dialog);
+    return notice;
+  }
+
+  async function chooseForm(view, value) {
+    const fresh = read();
+    if (busy() || fresh?.branch !== view.branch || fresh.mvuPending) return false;
+    if (!record(fresh.item) || fresh.details.器形 || !short(value, 40)) return false;
+    const description = own(forms, value) ? forms[value] : value;
+    const state = { ...(resolveTurn(fresh) || fresh.details), 器形: value, 器形描述: description, 本轮变更: true };
+    remember(state, '器形已定', value);
+    const receipt = fresh.currentRecord?.回执;
+    if (receipt && !state.回执) state.回执 = receipt;
+    const saved = await saveRecord(fresh, state);
+    if (!saved) return false;
+    if (presentation?.chatKey === saved.chatKey) {
+      presentation.tab = 'weapon';
+      presentation.collapsed = false;
+    }
+    injectRecord(saved);
+    render(saved);
+    if (!saved.techniqueGranted && spiritRealms.indexOf(saved.details.帝灵修为) > 0) schedule(0);
+    return true;
+  }
+
+  function formButtons(actions, card, view, disabled, feedback, select = (value) => chooseForm(view, value)) {
+    const custom = el('form');
+    custom.hidden = true;
+    const input = el('input');
+    input.setAttribute('aria-label', '自定器形');
+    input.required = true;
+    input.maxLength = 40;
+    const confirm = el('button', '确定');
+    confirm.type = 'submit';
+    const back = button('取消', () => {
+      custom.hidden = true;
+      opener.focus();
+    });
+    const choose = (value) => {
+      const controls = [...actions.querySelectorAll('button'), input, confirm, back];
+      for (const control of controls) control.disabled = true;
+      enqueue(() => select(value)).then((saved) => {
+        if (!saved) feedback.textContent = '未能保存';
+      }, () => { feedback.textContent = '未能保存'; }).finally(() => {
+        for (const control of controls) control.disabled = disabled;
+      });
+    };
+    for (const name of Object.keys(forms)) actions.append(button(name, () => choose(name), disabled));
+    const opener = button('自定', () => {
+      custom.hidden = false;
+      input.focus();
+    }, disabled);
+    actions.append(opener);
+    custom.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const value = short(input.value, 40);
+      if (value) choose(value);
+      else feedback.textContent = '器形无效';
+    });
+    custom.append(input, confirm, back);
+    card.append(actions, custom);
+  }
+
+  function render(view) {
+    if (popup?.branch && popup.branch !== view?.branch) closePopup();
+    const weapon = view?.details;
+    const available = record(view?.item);
+    const event = available ? parseEvent(view.last.message) : null;
+    const state = available && Boolean(parseBlock(view.last.message, stateTag));
+    const canMount = available && (weapon.器形 || view.hasFormEvent || event || state);
+    const lastNode = canMount && doc.querySelector('#chat .mes[mesid="' + view.last.message_id + '"]');
+    let messageNode = lastNode;
+    if (canMount && !messageNode) {
+      const visibleIds = new Set(view.messages.map(({ message_id }) => String(message_id)));
+      messageNode = [...doc.querySelectorAll('#chat .mes[mesid]')].findLast((node) => visibleIds.has(node.getAttribute('mesid')));
+    }
+    const place = messageNode && (messageNode.querySelector('.mes_text') || messageNode);
+    let hook = lastNode && (
+      (event && lastNode.querySelector('[data-dibing-event="DibingEvent"]')) ||
+      (view.last.message.includes(formTag) && lastNode.querySelector('[data-dibing-event="DibingForm"]')) ||
+      (state && lastNode.querySelector('[data-dibing-event="DibingState"]')));
+    if (fallbackHook && (hook || fallbackHook.parentElement !== place)) {
+      fallbackHook.remove();
+      fallbackHook = null;
+    }
+    if (place && !hook) {
+      if (!fallbackHook) {
+        fallbackHook = el('div');
+        place.append(fallbackHook);
+      }
+      hook = fallbackHook;
+    }
+    if (activeHook && activeHook !== hook) {
+      activeHook.shadowRoot?.replaceChildren();
+      mounts.delete(activeHook);
+    }
+    activeHook = hook || null;
+    if (!hook) return;
+
+    const root = hook.shadowRoot || hook.attachShadow({ mode: 'open' });
+    const locked = view.mvuPending || busy();
+    const activeForm = !weapon.器形 && view.hasFormEvent;
+    const plan = weapon.待修部位;
+    const requirements = [...(plan?.材料 || []), ...promotionNeeds(weapon)];
+    const changes = roundChanges(view);
+    const signature = JSON.stringify([view.branch, event, activeForm, locked, view.mvuPending, weapon, view.affection,
+      inXianWorld(view.data), view.currentRecord?.本轮晋升, workFeedback(view), changes, view.currentRecord?.补判, techniqueProgress(view), view.item.描述,
+      siteReady(view.data, plan), requirements.map(({ 名称 }) => bagCount(view.data, 名称))]);
+    if (mounts.get(hook) === signature) return;
+    let form = null;
+    if (activeForm) {
+      form = overview('兵形初现', plain(weapon.状态), '');
+      const actions = el('div');
+      actions.className = 'actions';
+      const feedback = el('span');
+      feedback.className = 'status';
+      feedback.setAttribute('role', 'status');
+      formButtons(actions, form, view, locked, feedback);
+      form.append(feedback);
+    }
+    let eventCard = null;
+    if (event) {
+      eventCard = overview(event.title, '', '');
+      const actions = el('div');
+      actions.className = 'actions';
+      const feedback = el('span');
+      feedback.className = 'status';
+      feedback.setAttribute('role', 'status');
+      for (const option of event.options) {
+        actions.append(button(option, () => {
+          if (selectAction(view, actionLine(option))) feedback.textContent = '已选';
+        }, locked));
+      }
+      eventCard.append(actions, feedback);
+    }
+    root.replaceChildren(armoryPanel(view, event, eventCard, locked, form, changes));
+    attachStyles(root);
+    mounts.set(hook, signature);
+  }
+
+  function syncTechniqueNotes(data, before, after) {
+    const technique = data.stat_data.主角.功法?.[techniqueName];
+    if (typeof technique?.描述 !== 'string') return;
+    const lostSpell = before.藏术 && !after.藏术;
+    const legacyNote = after.藏术 && /^\s*【留印】/mu.test(technique.描述);
+    if (!lostSpell && !legacyNote) return;
+    const lines = technique.描述.split(/\r?\n/u);
+    technique.描述 = lostSpell
+      ? lines.filter(line => !/^\s*【(?:留印|藏术)】/u.test(line)).join('\n')
+      : lines.map(line => line.replace(/^(\s*)【留印】/u,'$1【藏术】')).join('\n');
+  }
+
+  function prepareTurn(view) {
+    const data = structuredClone(view.data);
+    const stats = data.stat_data;
+    const established = view.registered && Boolean(view.details.器形 || view.details.帝灵修为);
+    seedItem(data,established);
+    seedFortune(stats.主角);
+    const item = stats.主角.器物?.[key];
+    if (!record(item)) return {data,state:null};
+    let state = resolveTurn({...view,data,item});
+    const after = state || view.details;
+    if (after.帝灵修为) {
+      stats.事件 ??= {};
+      if (record(stats.事件) && !own(stats.事件,'玄觞好感')) stats.事件.玄觞好感 = 0;
+      if (!view.techniqueGranted) {
+        seedTechnique(data);
+        if (record(stats.主角.功法?.[techniqueName])) {
+          state = {...after,已传归元诀:true,本轮变更:true,
+            已参悟诀段:Math.max(1,after.已参悟诀段),已修成功法:Math.max(techniqueLevel(data),after.已修成功法)};
+        }
+      }
+    }
+    syncTechniqueNotes(data,view.details,after);
+    if (view.registered) clearLegacy(data);
+    return {data,state};
+  }
+
+  async function commitTurn(view) {
+    const {data,state} = prepareTurn(view);
+    let current = view;
+    if (!same(data.stat_data,view.data.stat_data)) current = await saveMvuData(view,data);
+    if (!current || !state) return current;
+    return saveRecord(current,state);
+  }
+
+  async function refresh(allowGeneration = false) {
+    const ctx = context();
+    if (ctx?.getCurrentChatId?.() ?? ctx?.chatId) await checkRenamedWorldbooks();
+    if (disposed) return;
+    let view = read();
+    if (view && !view.mvuPending && !variableUpdate && !getMvu().isDuringExtraAnalysis?.() && (allowGeneration || !busy())) {
+      view = await commitTurn(view) ?? read();
+    }
+    injectRecord(view?.mvuPending ? null : view);
+    render(view);
+  }
+
+  function schedule(delay = 80) {
+    clearTimeout(timer);
+    timer = setTimeout(() => { void enqueue(() => refresh()); }, delay);
+  }
+
+  function on(name, callback) {
+    if (!name) return;
+    const handle = api('eventOn')(name, callback);
+    stops.push(() => {
+      if (typeof handle === 'function') handle();
+      else handle?.stop?.();
+    });
+  }
+
+  function connect() {
+    if (disposed || ready || !doc.body || !api('eventOn') || !getChat()
+      || !api('setChatMessages') || !api('injectPrompts')) return;
+    const wait = api('waitGlobalInitialized');
+    if (!waitingForMvu && wait) {
+      waitingForMvu = true;
+      void Promise.resolve(wait('Mvu')).then((mvu) => {
+        if (mvu?.getMvuData && mvu?.replaceMvuData) sharedMvu = mvu;
+        connect();
+      }, () => {});
+    }
+    const mvu = getMvu();
+    if (!mvu?.getMvuData || !mvu?.replaceMvuData) return;
+    ready = true;
+    clearInterval(startup);
+    const events = window.tavern_events || host.tavern_events || context()?.eventTypes || {};
+    for (const name of ['MESSAGE_RECEIVED', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED',
+      'MESSAGE_UPDATED', 'CHARACTER_MESSAGE_RENDERED']) {
+      on(events[name], () => schedule());
+    }
+    for (const name of ['WORLDINFO_SETTINGS_UPDATED', 'WORLDINFO_UPDATED']) {
+      on(events[name], () => {
+        worldbookMatches = new Map();
+        schedule();
+      });
+    }
+    on(events.CHAT_CHANGED, () => {
+      closePopup();
+      generating = false;
+      variableUpdate = false;
+      injectRecord(null);
+      render(null);
+      schedule();
+    });
+    on(events.GENERATION_STARTED, (_type, options, dryRun) => {
+      if (dryRun || options?.dryRun) return;
+      generating = true;
+      schedule();
+    });
+    on(events.GENERATION_AFTER_COMMANDS, () => enqueue(() => refresh(true)));
+    for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) {
+      on(events[name], () => {
+        generating = false;
+        variableUpdate = false;
+        schedule();
+      });
+    }
+    on(mvu.events?.VARIABLE_INITIALIZED, () => schedule());
+    on('daoyuan_mvu_manual_updated', () => schedule());
+    on(mvu.events?.VARIABLE_UPDATE_STARTED, () => { variableUpdate = true; });
+    on(mvu.events?.VARIABLE_UPDATE_ENDED, () => {
+      variableUpdate = false;
+      schedule();
+    });
+    on(mvu.events?.BEFORE_MESSAGE_UPDATE, () => {
+      variableUpdate = false;
+      schedule();
+    });
+
+    observer = new host.MutationObserver((mutations) => {
+      const messageNodes = '.mes, .mes_text, [data-dibing-event]';
+      if (mutations.some((mutation) => [...mutation.addedNodes, ...mutation.removedNodes].some((node) =>
+        node === activeHook || node.matches?.(messageNodes) || node.querySelector?.(messageNodes)))) schedule();
+    });
+    observer.observe(doc.body, { childList: true, subtree: true });
+    schedule(0);
+  }
+
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    closePopup();
+    reducedMotion?.removeEventListener?.('change',syncEffects);
+    clearTimeout(timer);
+    clearInterval(startup);
+    observer?.disconnect();
+    for (const stop of stops) stop();
+    injectRecord(null);
+    render(null);
+    if (host[runtimeKey] === dispose) delete host[runtimeKey];
+    window.removeEventListener('pagehide', dispose);
+  };
+  reducedMotion?.addEventListener?.('change',syncEffects);
+  host[runtimeKey] = dispose;
+  window.addEventListener('pagehide', dispose, { once: true });
+  startup = setInterval(connect, 250);
+  connect();
+})();

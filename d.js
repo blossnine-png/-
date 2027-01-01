@@ -1,4 +1,4 @@
-// 伴生帝兵 v1.5.1
+// 伴生帝兵 v2.0.0
 (async function setupDibing() {
   const host = window.parent || window;
   const doc = host.document;
@@ -1839,14 +1839,50 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     let stored = {}, secret = {};
     try { stored = JSON.parse(host.localStorage.getItem(settingsKey) || '{}') || {}; } catch {}
     try { secret = JSON.parse(host.sessionStorage.getItem(settingsKey) || '{}') || {}; } catch {}
-    return { base:stored.base || '', model:stored.model || '', token:secret.base === stored.base ? secret.token || '' : '' };
+    const base = typeof stored.base === 'string' ? stored.base : '';
+    const model = typeof stored.model === 'string' ? stored.model : '';
+    const savedToken = typeof stored.token === 'string' ? stored.token : '';
+    const legacyToken = !savedToken && secret.base === base && typeof secret.token === 'string' ? secret.token : '';
+    if (legacyToken) {
+      try {
+        host.localStorage.setItem(settingsKey, JSON.stringify({ base, model, token: legacyToken }));
+        host.sessionStorage.removeItem(settingsKey);
+      } catch {}
+    }
+    return { base, model, token: savedToken || legacyToken };
   }
 
   function providerBase(value) {
+    const raw = typeof value === 'string' ? value.trim() : '';
+    if (!raw) throw Error('未填写接口地址：请填入以 http:// 或 https:// 开头的地址（如 https://api.example.com/v1）');
     let url;
-    try { url = new URL(value.trim()); } catch { throw Error('请填写完整的接口地址'); }
-    if (!['http:','https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw Error('接口地址格式不正确');
+    try { url = new URL(raw); } catch { throw Error('接口地址无法解析：必须包含 http:// 或 https:// 协议头且不能有多余空格'); }
+    if (!['http:','https:'].includes(url.protocol)) throw Error('接口地址协议不受支持：仅允许 http:// 或 https://');
+    if (url.username || url.password || url.search || url.hash) throw Error('接口地址含多余部分：请去掉用户名、密码、?参数或 #片段，只填到 /v1');
     return url.href.replace(/\/+$/,'').replace(/\/(?:chat\/completions|models)$/,'');
+  }
+
+  function extractErrorDetail(text) {
+    if (!text) return '';
+    try {
+      const parsed = JSON.parse(text);
+      const msg = parsed?.error?.message ?? parsed?.message ?? parsed?.detail ?? parsed?.error;
+      if (typeof msg === 'string' && msg.trim()) return msg.trim().replace(/\s+/g,' ').slice(0,120);
+    } catch {}
+    if (/^\s*</.test(text)) return '';
+    return text.trim().replace(/\s+/g,' ').slice(0,120);
+  }
+
+  function formatHttpError(status, url, bodyText) {
+    const detail = extractErrorDetail(bodyText);
+    const suffix = detail ? '（接口返回：' + detail + '）' : '';
+    if (status === 401) return '鉴权失败 (HTTP 401)：API 密钥未填、填错或已过期' + suffix;
+    if (status === 403) return '权限不足 (HTTP 403)：当前密钥无权调用此模型或被中转站拦截' + suffix;
+    if (status === 404) return '路径不存在 (HTTP 404)：请检查接口地址是否漏写或错写 /v1（请求了 ' + url + '）' + suffix;
+    if (status === 405) return '请求方式被拒 (HTTP 405)：地址可能写到了非接口页面，请只填到 /v1' + suffix;
+    if (status === 429) return '请求受限或额度不足 (HTTP 429)：账号余额耗尽、并发超限或触发限流' + suffix;
+    if (status >= 500) return '上游模型服务故障 (HTTP ' + status + ')：服务端暂时不可用，请稍后重试' + suffix;
+    return '接口拒绝请求 (HTTP ' + status + ')' + (detail ? '：' + detail : '：请核对模型名与 OpenAI 接口格式');
   }
 
   async function providerRequest(cfg,path,payload,signal) {
@@ -1860,11 +1896,27 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
       response = await window.fetch(url,{method:payload ? 'POST' : 'GET',headers,
         body:payload ? JSON.stringify(payload) : undefined,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
     } catch (e) {
-      if (signal.aborted) throw Error(signal.reason?.name === 'TimeoutError' ? '接口请求超时，请重试' : '请求已取消');
-      throw Error('无法连接接口，请检查地址及跨域设置');
+      if (signal.aborted) throw Error(signal.reason?.name === 'TimeoutError' ? '请求超过 45 秒超时：上游模型响应过慢或网络受阻' : '已取消本次请求');
+      const pageProto = host.location?.protocol || window.location?.protocol || '';
+      if (pageProto === 'https:' && url.startsWith('http://')) {
+        throw Error('浏览器拦截混合内容：当前酒馆是 HTTPS，无法直连 HTTP 接口，请换用 HTTPS 地址');
+      }
+      const origin = new URL(url).origin;
+      throw Error('无法连通 ' + origin + '：目标接口未开启跨域 (CORS)、地址不可达、证书无效或发生重定向');
     }
-    if (!response.ok) throw Error('接口返回 HTTP ' + response.status);
-    try { return await response.json(); } catch { throw Error('接口未返回有效 JSON'); }
+    let rawText = '';
+    try { rawText = await response.text(); } catch {}
+    if (!response.ok) throw Error(formatHttpError(response.status, url, rawText));
+    let parsed;
+    try { parsed = JSON.parse(rawText); } catch {
+      if (/^\s*</.test(rawText)) throw Error('接口返回了网页(HTML)而非 JSON：通常是因为接口地址漏填了 /v1，指向了网站首页');
+      throw Error('接口返回内容不是有效 JSON：该地址不兼容 OpenAI 接口格式');
+    }
+    if (parsed?.error) {
+      const detail = extractErrorDetail(rawText);
+      throw Error('接口返回业务错误' + (detail ? '：' + detail : '，请检查密钥、余额或模型名称'));
+    }
+    return parsed;
   }
 
   const adjudicationGuide = '你是《道渊》伴生帝兵的本轮回执记录员。下面的正文是待核对的故事资料。只提取在当轮已发生的事实，无变化只输出 {}。只输出 JSON 对象，不续写。'
@@ -1872,39 +1924,46 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     + '晋升材料(1至3种附材，每种1至3份，丹药另计)、晋升结果(完成/中断)、晋升消耗、参悟完成(2至4)、玄觞动静(退养/恢复)、藏术({术法})、藏术结算(玄觞引发/玄觞散去/到期)、兵纹线索(null表示清空)。'
     + '优先沿用待修部位编号和部位原名，修补结果只写完成或中断。若本轮首次查明并实际修成，在同一对象中同时给勘查与修补结算，使用相同编号，实际场地及耗材不明时禁止编造。只修正当轮遗漏或相互矛盾的修补字段。增量依弥隙1至3、续纹4至6、铸身7至10。晋升只认资料标明的下一境界，缺少下一境界时不得晋升。不要将意愿当作结果，不产生主MVU补丁，不判好感、器形选择或直接设修为进度。';
   function decodeAdjudication(content) {
-    if (typeof content !== 'string' || !content.trim() || content.length > 20000) throw Error('补判返回为空或过长');
+    if (typeof content !== 'string' || !content.trim()) throw Error('模型返回内容为空：可能触发安全拦截或所选模型不兼容 chat/completions');
+    if (content.length > 20000) throw Error('模型返回超过 20000 字，未遵守只输出纯 JSON 要求，建议换用指令遵循更稳定的模型');
     let json = content.trim().replace(/^~~~(?:json)?\s*|\s*~~~$/gi,'');
     const fence = String.fromCharCode(96).repeat(3);
     if (json.startsWith(fence) && json.endsWith(fence)) json = json.slice(3,-3).trim().replace(/^json\s*/i,'');
     let result;
-    try { result = parseBlock(json,stateTag)?.data ?? JSON.parse(json); } catch { throw Error('补判返回不是有效 JSON'); }
+    try { result = parseBlock(json,stateTag)?.data ?? JSON.parse(json); } catch {
+      const snippet = json.replace(/\s+/g,' ').slice(0,48);
+      throw Error('模型未输出有效 JSON（开头为「' + snippet + '」），请重试或更换模型');
+    }
     const allowed = ['状态','器形描述','唤醒','帝灵修为','勘查','修补结算','晋升材料','晋升结果','晋升消耗','参悟完成','玄觞动静','藏术','藏术结算','兵纹线索'];
-    if (!record(result) || Object.keys(result).some(k => !allowed.includes(k))) throw Error('补判返回了不支持的变量');
-    const invalid = (own(result,'勘查') && result.勘查 !== null && !repairPlan(result.勘查))
-      || (own(result,'晋升材料') && !promotionMaterials(result.晋升材料).length)
-      || (own(result,'帝灵修为') && !spiritRealms.slice(1).includes(result.帝灵修为))
-      || (own(result,'修补结算') && (!(partKey(result.修补结算?.编号) || partKey(result.修补结算?.部位)) || !['完成','中断'].includes(result.修补结算?.结果)))
-      || (own(result,'晋升结果') && !['完成','中断'].includes(result.晋升结果))
-      || (own(result,'唤醒') && typeof result.唤醒 !== 'boolean')
-      || (own(result,'状态') && !short(result.状态,28))
-      || (own(result,'器形描述') && !short(result.器形描述,1800))
-      || (own(result,'参悟完成') && ![2,3,4].includes(result.参悟完成))
-      || (own(result,'玄觞动静') && !['退养','恢复'].includes(result.玄觞动静))
-      || (own(result,'藏术') && !normalizeStoredSpell(result.藏术))
-      || (own(result,'藏术结算') && !['玄觞引发','玄觞散去','到期'].includes(result.藏术结算))
-      || (own(result,'兵纹线索') && result.兵纹线索 !== null && !short(result.兵纹线索,150));
-    if (invalid) throw Error('补判回执字段格式不正确');
+    if (!record(result)) throw Error('模型返回的不是 JSON 对象，而是数组或单值');
+    const unsupported = Object.keys(result).filter(k => !allowed.includes(k));
+    if (unsupported.length) throw Error('模型返回了不支持的回执字段：' + unsupported.join('、'));
+    const badFields = [];
+    if (own(result,'勘查') && result.勘查 !== null && !repairPlan(result.勘查)) badFields.push('勘查');
+    if (own(result,'晋升材料') && !promotionMaterials(result.晋升材料).length) badFields.push('晋升材料');
+    if (own(result,'帝灵修为') && !spiritRealms.slice(1).includes(result.帝灵修为)) badFields.push('帝灵修为');
+    if (own(result,'修补结算') && (!(partKey(result.修补结算?.编号) || partKey(result.修补结算?.部位)) || !['完成','中断'].includes(result.修补结算?.结果))) badFields.push('修补结算');
+    if (own(result,'晋升结果') && !['完成','中断'].includes(result.晋升结果)) badFields.push('晋升结果');
+    if (own(result,'唤醒') && typeof result.唤醒 !== 'boolean') badFields.push('唤醒');
+    if (own(result,'状态') && !short(result.状态,28)) badFields.push('状态');
+    if (own(result,'器形描述') && !short(result.器形描述,1800)) badFields.push('器形描述');
+    if (own(result,'参悟完成') && ![2,3,4].includes(result.参悟完成)) badFields.push('参悟完成');
+    if (own(result,'玄觞动静') && !['退养','恢复'].includes(result.玄觞动静)) badFields.push('玄觞动静');
+    if (own(result,'藏术') && !normalizeStoredSpell(result.藏术)) badFields.push('藏术');
+    if (own(result,'藏术结算') && !['玄觞引发','玄觞散去','到期'].includes(result.藏术结算)) badFields.push('藏术结算');
+    if (own(result,'兵纹线索') && result.兵纹线索 !== null && !short(result.兵纹线索,150)) badFields.push('兵纹线索');
+    if (badFields.length) throw Error('模型返回的回执字段格式有误：' + badFields.join('、'));
     return result;
   }
 
   function reviewBlock(view) {
-    if (!view || view.mvuPending || busy()) return '等待本轮同步';
-    if (!view.details.器形) return '尚未定形';
+    if (!view || view.mvuPending || busy()) return '本轮 MVU 变量仍在同步中，请等状态栏更新完成后再补判';
+    if (!view.details.器形) return '伴生帝兵尚未定形，请先在「兵形初现」中选择器形';
     const work = workFeedback(view);
     if (work?.状态 === '待补判') return '';
-    if (work?.状态 === '待核销') return '待核对耗材';
-    if (extraReceipt(view)) return receiptFor(view)?.source === view.currentRecord?.回执 ? '本轮已补判' : '补判待结算';
-    if (readStoryReceipt(view.last.message) || work?.状态 === '已修成') return '已有剧情回执';
+    if (work?.状态 === '待核销') return '上一笔修补耗材尚未核销，请先在「修补」页完成核销或撤回';
+    if (extraReceipt(view)) return receiptFor(view)?.source === view.currentRecord?.回执 ? '本轮已通过独立 API 补判过，无需重复触发' : '已有补判结果等待结算';
+    if (readStoryReceipt(view.last.message) || work?.状态 === '已修成') return '本轮主模型已输出有效回执，无需重复补判';
     return '';
   }
 
@@ -1929,7 +1988,13 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     if (!evidence.本轮正文) throw Error('本轮没有可补判的正文');
     const reply = await providerRequest(cfg,'chat/completions',{model:cfg.model,stream:false,temperature:0,messages:[
       {role:'system',content:adjudicationGuide},{role:'user',content:JSON.stringify(evidence)}]},signal);
-    const result = decodeAdjudication(reply?.choices?.[0]?.message?.content);
+    const choice = reply?.choices?.[0];
+    const finishReason = choice?.finish_reason;
+    const content = choice?.message?.content;
+    if ((typeof content !== 'string' || !content.trim()) && finishReason === 'content_filter') {
+      throw Error('补判被上游内容审核拦截 (content_filter)，请更换模型或渠道后重试');
+    }
+    const result = decodeAdjudication(content);
     return enqueue(async () => {
       const fresh = read();
       if (signal.aborted || disposed || fresh?.branch !== view.branch) throw Error('楼层已切换，补判已取消');
@@ -1943,7 +2008,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
       }
       const supplement = {正文:messageStamp(fresh.last.message),结果:patch};
       const saved = await saveRecord(fresh,{...fresh.details,补判:supplement});
-      if (!saved) throw Error('补判未能保存');
+      if (!saved) throw Error('补判结果未能写入当前消息（楼层可能正在刷新或已被切页），请稍后重试');
       await refresh();
       const final = read();
       if (final?.branch !== view.branch) throw Error('楼层已切换');
@@ -2024,29 +2089,49 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
     const secret=input('API 密钥','password',cfg.token,'输入密钥');
     const model=input('模型','text',cfg.model,'选择或输入模型');
     const options=el('datalist');options.id='dibing-extra-models';model.setAttribute('list',options.id);
+    const initialStatus = !cfg.base
+      ? '尚未配置：请填写接口地址（如 https://api.example.com/v1）、API 密钥与模型名'
+      : !cfg.model
+        ? '配置不完整：已保存接口地址，但缺少模型名称（可点「测试连接」拉取或手填）'
+        : !cfg.token
+          ? '已保存接口地址与模型，但未填写 API 密钥（免鉴权接口可直接用；若需鉴权，请求会返回 401）'
+          : '配置完整（地址、模型与密钥已持久保存，切换角色卡或重开页面不丢失）';
     let inheritedToken=Boolean(cfg.token);
     secret.addEventListener('input',()=>{inheritedToken=false;});
-    base.addEventListener('input',()=>{if(inheritedToken && base.value.trim().replace(/\/+$/,'')!==cfg.base){secret.value='';inheritedToken=false;}});
-    const status = named('p','feedback',cfg.base ? '已配置' : '未配置');status.setAttribute('role','status');
+    const status = named('p','feedback',initialStatus);status.setAttribute('role','status');
+    base.addEventListener('input',()=>{
+      if(inheritedToken && base.value.trim().replace(/\/+$/,'')!==cfg.base){
+        secret.value='';inheritedToken=false;
+        status.textContent='已更换接口地址：为防止旧密钥泄露到新地址，已自动清空密钥栏，请重新填写并保存';
+      }
+    });
     const footer=named('footer','detail-actions');
     const values=()=>({base:providerBase(base.value),token:secret.value.trim(),model:model.value.trim()});
     const test=button('测试连接',()=>withRequest(p,[test,save,base,secret,model],status,async signal=>{
       status.textContent='正在连接…';
       const data=await providerRequest(values(),'models',null,signal);
-      if (!Array.isArray(data?.data)) throw Error('接口未返回模型列表');
+      if (!Array.isArray(data?.data)) throw Error('接口已连通，但未返回 OpenAI 标准模型列表（部分中转站不支持 /models，可直接手填模型名后点保存）');
       const ids=data.data.map(m=>typeof m?.id === 'string' ? m.id : '').filter(Boolean);
       options.replaceChildren(...ids.map(id=>{const o=el('option');o.value=id;return o;}));
       if (!model.value.trim() && ids.length) model.value=ids[0];
-      status.textContent='连接成功 · '+ids.length+' 个模型';
+      status.textContent=ids.length
+        ? '连接成功 · 拉取到 '+ids.length+' 个模型（请确认下方模型名后点「保存配置」）'
+        : '接口已连通，但返回的模型列表为空：请手动输入模型名称后点「保存配置」';
     }));
     const save=button('保存配置',()=>{
       try {
-        const next=values();if (!next.model) throw Error('请填写模型');
-        if(next.token) host.sessionStorage.setItem(settingsKey,JSON.stringify({base:next.base,token:next.token}));
-        else host.sessionStorage.removeItem(settingsKey);
-        host.localStorage.setItem(settingsKey,JSON.stringify({base:next.base,model:next.model}));
-        status.textContent='配置已保存';
-      } catch(e){status.textContent=e.message || '配置未能保存';}
+        const next=values();
+        if (!next.model) throw Error('未填写模型名称：请点「测试连接」拉取模型列表，或手动填入模型名');
+        try {
+          host.localStorage.setItem(settingsKey,JSON.stringify({base:next.base,model:next.model,token:next.token}));
+          host.sessionStorage.removeItem(settingsKey);
+        } catch {
+          throw Error('浏览器阻止写入本地存储（如无痕模式或空间已满），配置无法持久保存');
+        }
+        status.textContent=next.token
+          ? '已持久保存（地址、模型与密钥均已写入本地，切换角色卡与重开页面不丢失）'
+          : '已持久保存地址与模型（未填密钥：若目标接口需要鉴权，调用时会返回 401）';
+      } catch(e){status.textContent=e.message || '写入本地配置失败';}
     });save.className='primary';
     footer.append(test,save);p.dialog.append(options,status,footer);
   }
@@ -2074,7 +2159,9 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
       const latest=read();
       if(latest?.branch!==view.branch){status.textContent='楼层已切换，请重新打开';return;}
       const reason=reviewBlock(latest);if(reason){status.textContent=reason;return;}
-      const cfg=providerConfig();if(!cfg.base || !cfg.model){status.textContent='请先配置独立 API';return;}
+      const cfg=providerConfig();
+      if(!cfg.base){status.textContent='缺少接口地址：请点左侧「设置」填入接口地址并保存';return;}
+      if(!cfg.model){status.textContent='缺少模型名称：请点左侧「设置」填入或测试拉取模型并保存';return;}
       return withRequest(p,[run],status,async signal=>{
         status.textContent='正在补判…';
         const result=await adjudicate(latest,cfg,signal);
@@ -2934,8 +3021,8 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
       const controls = [...actions.querySelectorAll('button'), input, confirm, back];
       for (const control of controls) control.disabled = true;
       enqueue(() => select(value)).then((saved) => {
-        if (!saved) feedback.textContent = '未能保存';
-      }, () => { feedback.textContent = '未能保存'; }).finally(() => {
+        if (!saved) feedback.textContent = '器形未能写入当前楼层（请等待生成或变量同步完成后重试）';
+      }, () => { feedback.textContent = '器形未能写入当前楼层（请等待生成或变量同步完成后重试）'; }).finally(() => {
         for (const control of controls) control.disabled = disabled;
       });
     };
@@ -2949,7 +3036,7 @@ dialog.sheet,dialog.promotion,dialog.portrait-dialog{position:fixed;inset:0;marg
       event.preventDefault();
       const value = short(input.value, 40);
       if (value) choose(value);
-      else feedback.textContent = '器形无效';
+      else feedback.textContent = '器形无效：需 1 至 40 字，且不能包含 <>、换行或“XX期灵力”等战力倍率词';
     });
     custom.append(input, confirm, back);
     card.append(actions, custom);
